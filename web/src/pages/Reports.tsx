@@ -1,1 +1,159 @@
-export function Reports() { return <p>Reports</p>; }
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { datesBetween, istanbulDate, ownerReport, periodReport, summarizeDay, worstOffenders } from '@ayt/shared';
+import type { DayInfo, Visit } from '@ayt/shared';
+import { useStore, useVehicles } from '../data/StoreContext';
+import { downloadXlsx, toSheetRows } from '../lib/exportXlsx';
+import { PRESET_LABELS, rangePreset, type Preset } from '../lib/ranges';
+import { Icon } from '../Icon';
+
+type Tab = 'daily' | 'vehicles' | 'owners' | 'worst';
+const TABS: [Tab, string][] = [['daily', 'Günlük'], ['vehicles', 'Araçlar'], ['owners', 'Kişiler'], ['worst', 'Sık aksatanlar']];
+const pctText = (r: number) => `%${Math.round(r * 100)}`;
+const shortDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', weekday: 'short', timeZone: 'UTC' });
+
+function RateBadge({ rate }: { rate: number }) {
+  const cls = rate >= 0.9 ? 'green' : rate >= 0.6 ? 'amber' : 'red';
+  return <span className={`pill ${cls}`}>{pctText(rate)}</span>;
+}
+
+export function Reports() {
+  const store = useStore();
+  const vehicles = useVehicles();
+  const today = istanbulDate(store.now());
+  const [preset, setPreset] = useState<Preset | 'custom'>('thisMonth');
+  const [range, setRange] = useState(() => rangePreset('thisMonth', today));
+  const [data, setData] = useState<{ visits: Visit[]; days: DayInfo[] } | null>(null);
+  const [tab, setTab] = useState<Tab>('daily');
+
+  useEffect(() => {
+    let live = true;
+    setData(null);
+    store.loadRange(range.from, range.to).then((d) => { if (live) setData(d); });
+    return () => { live = false; };
+  }, [store, range.from, range.to]);
+
+  const computed = useMemo(() => {
+    if (!vehicles || !data) return null;
+    const holidays = new Set(data.days.filter((d) => d.holiday).map((d) => d.date));
+    const to = range.to > today ? today : range.to;
+    const days: DayInfo[] = datesBetween(range.from, to).map((date) => ({ date, holiday: holidays.has(date) }));
+    const daily = days.map((d) => summarizeDay(vehicles, d, data.visits.filter((v) => v.date === d.date)))
+      .filter((s) => s.expected > 0 || s.holiday).reverse();
+    const stats = periodReport(vehicles, days, data.visits);
+    const owners = ownerReport(stats);
+    const worst = worstOffenders(stats, 20);
+    const expected = stats.reduce((a, s) => a + s.expected, 0);
+    const arrived = stats.reduce((a, s) => a + s.arrived, 0);
+    return { daily, stats, owners, worst, expected, arrived };
+  }, [vehicles, data, range, today]);
+
+  function choose(p: Preset) { setPreset(p); setRange(rangePreset(p, today)); }
+
+  async function exportAll() {
+    if (!computed) return;
+    await downloadXlsx(`yikama-raporu_${range.from}_${range.to}.xlsx`, {
+      'Günlük': [['Tarih', 'Beklenen', 'Gelen', 'Gelmeyen', 'Tatil'],
+        ...computed.daily.map((d) => [d.date, d.expected, d.arrived, d.expected - d.arrived, d.holiday ? 'Evet' : ''])],
+      'Araçlar': toSheetRows(computed.stats),
+      'Kişiler': [['Kişi', 'Araç', 'Beklenen', 'Gelen', 'Gelmeyen', 'Gelme Oranı (%)'],
+        ...computed.owners.map((o) => [o.ownerName, o.vehicles, o.expected, o.arrived, o.missed, Math.round(o.rate * 100)])],
+      'Sık Aksatanlar': toSheetRows(computed.worst),
+    });
+  }
+
+  return (
+    <div>
+      <div className="row"><h1 style={{ margin: 0 }}>Raporlar</h1><span className="spacer" />
+        <div className="row no-print">
+          <button className="btn small" onClick={exportAll} disabled={!computed}><Icon name="download" size={16} /> Excel</button>
+          <button className="btn small" onClick={() => window.print()}>Yazdır / PDF</button>
+        </div>
+      </div>
+
+      <div className="seg no-print">
+        {(Object.keys(PRESET_LABELS) as Preset[]).map((p) => (
+          <button key={p} className={preset === p ? 'on' : ''} onClick={() => choose(p)}>{PRESET_LABELS[p]}</button>
+        ))}
+      </div>
+      <div className="row no-print">
+        <label style={{ flex: 1, margin: 0 }}>Başlangıç
+          <input type="date" value={range.from} max={range.to} onChange={(e) => { setPreset('custom'); setRange({ ...range, from: e.target.value }); }} />
+        </label>
+        <label style={{ flex: 1, margin: 0 }}>Bitiş
+          <input type="date" value={range.to} min={range.from} onChange={(e) => { setPreset('custom'); setRange({ ...range, to: e.target.value }); }} />
+        </label>
+      </div>
+      <p className="muted">{shortDate(range.from)} – {shortDate(range.to)}</p>
+
+      {!computed ? <p className="muted center">Yükleniyor…</p> : (
+        <>
+          <div className="counter">
+            <div className="muted">Toplam gelme oranı</div>
+            <div className="big">{computed.expected ? pctText(computed.arrived / computed.expected) : '—'}</div>
+            <div className="stats">
+              <span>{computed.expected} beklenen</span>
+              <span className="g">{computed.arrived} geldi</span>
+              <span className="r">{computed.expected - computed.arrived} gelmedi</span>
+            </div>
+          </div>
+
+          <div className="seg no-print">
+            {TABS.map(([t, label]) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{label}</button>)}
+          </div>
+
+          <div className="card scroll-x" style={{ padding: 8 }}>
+            {tab === 'daily' && (
+              <table>
+                <thead><tr><th>Tarih</th><th className="num">Beklenen</th><th className="num">Gelen</th><th className="num">Gelmeyen</th><th /></tr></thead>
+                <tbody>
+                  {computed.daily.map((d) => (
+                    <tr key={d.date}>
+                      <td><Link to={`/gun/${d.date}`}>{shortDate(d.date)}</Link></td>
+                      {d.holiday ? <td colSpan={4}><span className="pill gray">Tatil</span></td> : <>
+                        <td className="num">{d.expected}</td><td className="num">{d.arrived}</td>
+                        <td className="num">{d.expected - d.arrived}</td>
+                        <td className="num"><RateBadge rate={d.arrived / d.expected} /></td>
+                      </>}
+                    </tr>
+                  ))}
+                  {computed.daily.length === 0 && <tr><td colSpan={5} className="empty">Bu aralıkta yıkama günü yok.</td></tr>}
+                </tbody>
+              </table>
+            )}
+            {(tab === 'vehicles' || tab === 'worst') && (
+              <table>
+                <thead><tr><th>Plaka</th><th>Sahibi</th><th className="num">Beklenen</th><th className="num">Gelmeyen</th><th className="num">Oran</th></tr></thead>
+                <tbody>
+                  {(tab === 'worst' ? computed.worst : computed.stats).map((s) => (
+                    <tr key={s.plateNorm}>
+                      <td><span className="plate">{s.plate}</span></td><td>{s.ownerName}</td>
+                      <td className="num">{s.expected}</td><td className="num">{s.missed}</td>
+                      <td className="num"><RateBadge rate={s.rate} /></td>
+                    </tr>
+                  ))}
+                  {(tab === 'worst' ? computed.worst : computed.stats).length === 0 && (
+                    <tr><td colSpan={5} className="empty">{tab === 'worst' ? 'Bu aralıkta aksatan araç yok.' : 'Kayıt yok.'}</td></tr>
+                  )}
+                </tbody>
+              </table>
+            )}
+            {tab === 'owners' && (
+              <table>
+                <thead><tr><th>Kişi</th><th className="num">Araç</th><th className="num">Beklenen</th><th className="num">Gelmeyen</th><th className="num">Oran</th></tr></thead>
+                <tbody>
+                  {computed.owners.map((o) => (
+                    <tr key={o.ownerName}>
+                      <td>{o.ownerName || '—'}</td><td className="num">{o.vehicles}</td><td className="num">{o.expected}</td>
+                      <td className="num">{o.missed}</td><td className="num"><RateBadge rate={o.rate} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
