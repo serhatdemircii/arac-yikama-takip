@@ -3,8 +3,10 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
+    // yalnızca yetkilinin oluşturduğu (users belgesi olan) hesaplar üyedir; kendi kendine kayıt olan hesap değil
+    function member() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
-    function isAdmin() { return signedIn() && me().role == 'admin'; }
+    function isAdmin() { return member() && me().role == 'admin'; }
 
     // İstanbul (UTC+3, yaz saati yok) bugünün yyyymmdd anahtarı
     function todayKey() {
@@ -13,45 +15,46 @@ service cloud.firestore {
     }
 
     match /vehicles/{plate} {
-      allow read: if signedIn();
+      allow read: if member();
       allow write: if isAdmin();
     }
 
     match /visits/{id} {
-      allow read: if signedIn();
+      allow read: if member();
       function validVisit(d) {
         return id == d.date + '_' + d.plateNorm
           && d.markedBy == request.auth.uid
           && d.markedAt == request.time
-          && d.dayKey is int;
+          && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && d.dayKey == int(d.date.replace('-', ''));
       }
-      allow create, update: if signedIn() && validVisit(request.resource.data)
+      allow create, update: if member() && validVisit(request.resource.data)
         && (isAdmin() || request.resource.data.dayKey == todayKey());
-      allow delete: if isAdmin() || (signedIn() && resource.data.dayKey == todayKey());
+      allow delete: if isAdmin() || (member() && resource.data.dayKey == todayKey());
     }
 
     match /days/{date} {
-      allow read: if signedIn();
+      allow read: if member();
       // istemci yalnız tatil alanını yazar; özet ve bildirim zamanı yalnız sunucuda
       allow create: if isAdmin() && request.resource.data.keys().hasOnly(['holiday']);
       allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['holiday']);
     }
 
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow update: if signedIn() && request.auth.uid == uid
+      allow read: if member() && (request.auth.uid == uid || isAdmin());
+      allow update: if member() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens']);
       allow write: if isAdmin();
     }
 
     match /settings/{id} {
-      allow read: if signedIn();
+      allow read: if member();
       allow write: if isAdmin();
     }
 
     match /audit/{id} {
       allow read: if isAdmin();
-      allow create: if signedIn() && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+      allow create: if member() && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
     }
   }
 }

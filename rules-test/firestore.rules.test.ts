@@ -32,6 +32,23 @@ const visitData = (date: string, by: string) =>
   ({ date, dayKey: dayKeyOf(date), plateNorm: '34ABC123', markedAt: serverTimestamp(), markedBy: by });
 
 describe('firestore kuralları', () => {
+  it('kendi kendine kayıt olan (users belgesi olmayan) hesap hiçbir şeye erişemez', async () => {
+    const stranger = env.authenticatedContext('stranger').firestore();
+    await assertFails(getDoc(doc(stranger, 'vehicles/34ABC123')));
+    await assertFails(setDoc(doc(stranger, `visits/${today}_34ABC123`), visitData(today, 'stranger')));
+    await assertFails(addDoc(collection(stranger, 'audit'), { by: 'stranger', at: serverTimestamp(), action: 'visit_add', date: today, plateNorm: '34ABC123' }));
+  });
+  it('personel dayKey değerini sahteleyerek geçmiş güne yazamaz', async () => {
+    await assertFails(setDoc(doc(staff(), `visits/${yesterday}_34ABC123`), { ...visitData(yesterday, 'staff1'), dayKey: dayKeyOf(today) }));
+  });
+  it('personel geçmiş ziyareti önce dayKey güncelleyip sonra silemez', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `visits/${yesterday}_34ABC123`), { date: yesterday, dayKey: dayKeyOf(yesterday), plateNorm: '34ABC123', markedBy: 'admin1', markedAt: serverTimestamp() });
+    });
+    const ref = doc(staff(), `visits/${yesterday}_34ABC123`);
+    await assertFails(setDoc(ref, { ...visitData(yesterday, 'staff1'), dayKey: dayKeyOf(today) }));
+    await assertFails(deleteDoc(ref));
+  });
   it('misafir araçları okuyamaz', async () => {
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'vehicles/34ABC123')));
   });
