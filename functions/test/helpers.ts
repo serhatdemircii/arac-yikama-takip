@@ -8,7 +8,7 @@ export const db = getFirestore();
 export const auth = getAuth();
 
 export async function clearAll() {
-  for (const c of ['vehicles', 'visits', 'days', 'users', 'settings', 'audit']) {
+  for (const c of ['vehicles', 'visits', 'days', 'users', 'settings', 'audit', 'washers']) {
     const snap = await db.collection(c).get();
     await Promise.all(snap.docs.map((d) => d.ref.delete()));
   }

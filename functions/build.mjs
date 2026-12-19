@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 await build({
   entryPoints: ['src/index.ts'], outfile: 'lib/index.js', bundle: true, platform: 'node',
-  target: 'node20', format: 'cjs', external: ['firebase-admin', 'firebase-functions'],
+  target: 'node20', format: 'cjs', external: ['firebase-admin', 'firebase-functions', '@google-cloud/vision'],
 });
 // e2e testi için firebase-functions'a bağlı olmayan çekirdek
 await build({
