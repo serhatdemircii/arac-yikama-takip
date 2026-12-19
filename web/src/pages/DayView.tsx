@@ -5,6 +5,8 @@ import { useAuth } from '../auth/AuthProvider';
 import { useDay, useStore, useVehicles, useVisits } from '../data/StoreContext';
 import { Icon } from '../Icon';
 import { useConfirm } from '../Confirm';
+import { CameraButton } from '../CameraButton';
+import { ScanSheet } from './ScanSheet';
 
 export function formatDateTr(date: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -21,6 +23,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const [msg, setMsg] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const ask = useConfirm();
+  const [photo, setPhoto] = useState<File | null>(null);
 
   const expected = useMemo(() => (vehicles ? expectedVehicles(vehicles, day) : []), [vehicles, day]);
   const arrivedSet = useMemo(() => new Set((visits ?? []).map((v) => v.plateNorm)), [visits]);
@@ -45,6 +48,12 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
     } catch {
       setMsg({ kind: 'warn', text: `${v.plate} kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.` });
     }
+  }
+
+  async function markOrThrow(v: Vehicle) {
+    if (!user) return;
+    await store.markArrived(date, v.plateNorm, user.uid);
+    setMsg({ kind: 'ok', text: `${v.plate} geldi olarak işaretlendi.` });
   }
 
   async function unmark(v: Vehicle) {
@@ -139,6 +148,12 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
             )}
           </div>
         </>
+      )}
+      {editable && !day.holiday && <CameraButton onPhoto={setPhoto} />}
+      {photo && vehicles && (
+        <ScanSheet photo={photo} date={date} isToday={isToday} expected={expected} vehicles={vehicles} arrived={arrivedSet}
+          onMark={async (v) => { await markOrThrow(v); }} onClose={() => setPhoto(null)}
+          onRetake={() => { setPhoto(null); setTimeout(() => (document.querySelector('input[aria-label="Plakayı çek"]') as HTMLInputElement | null)?.click(), 0); }} />
       )}
     </div>
   );

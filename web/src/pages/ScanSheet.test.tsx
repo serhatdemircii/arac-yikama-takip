@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { Vehicle } from '@ayt/shared';
+import { Today } from './Today';
+import { renderWithStore } from '../test-utils';
+
+function firstValue<T>(watch: (cb: (v: T) => void) => () => void): T {
+  let got!: T; watch((v) => { got = v; })(); return got;
+}
+
+async function setup(read: (vs: Vehicle[]) => string | Error) {
+  const store = await renderWithStore(<Today />);
+  const vs = firstValue<Vehicle[]>((cb) => store.watchVehicles(cb));
+  store.readPlate = async () => { const r = read(vs); if (r instanceof Error) throw r; return r; };
+  const user = userEvent.setup();
+  await user.upload(await screen.findByLabelText('Plakayı çek'), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
+  return { store, vs, user };
+}
+
+describe('Kamerayla plaka okuma', () => {
+  it('tam eşleşmede aracı gösterir, onaylayınca işaretler', async () => {
+    const { vs, user } = await setup((vs) => `TR\n${vs[90].plate}`);
+    expect(await screen.findByRole('dialog', { name: 'Okunan plaka' })).toBeInTheDocument();
+    expect(screen.getByText(vs[90].ownerName, { selector: '.scan-owner' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Geldi olarak işaretle' }));
+    expect(await screen.findByText('71 / 100 geldi')).toBeInTheDocument();
+  });
+
+  it('bir karakter farkta öneri sunar, öneriye dokununca işaretler', async () => {
+    const { vs, user } = await setup((vs) => {
+      const p = vs[95].plateNorm;
+      const last = p.at(-1) === '9' ? '8' : '9';
+      return p.slice(0, -1) + last;
+    });
+    expect(await screen.findByText('Bunu mu demek istediniz?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: new RegExp(vs[95].plate) }));
+    expect(await screen.findByText('71 / 100 geldi')).toBeInTheDocument();
+  });
+
+  it('zaten işaretli aracı söyler, düğme göstermez', async () => {
+    await setup((vs) => vs[0].plate);
+    expect(await screen.findByText('Bu araç zaten işaretli.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Geldi olarak işaretle' })).toBeNull();
+  });
+
+  it('bugün yıkama günü olmayan aracı söyler', async () => {
+    const store = await renderWithStore(<Today />);
+    await store.saveVehicle({ plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'X', ownerPhone: '', note: '',
+      washDays: [((new Date('2026-12-22').getDay() + 2) % 7) as Vehicle['washDays'][number]], active: true, createdDate: '2026-12-01', deactivatedDate: null });
+    store.readPlate = async () => '06 ZZ 999';
+    await userEvent.setup().upload(await screen.findByLabelText('Plakayı çek'), new File(['x'], 'f.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByText('Bu aracın bugün yıkama günü değil.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Geldi olarak işaretle' })).toBeNull();
+  });
+
+  it('okunamazsa söyler; elle düzeltip işaretlenebilir', async () => {
+    const { vs, user } = await setup(() => new Error('ağ'));
+    expect(await screen.findByText('Plaka okunamadı. Tekrar çekin ya da plakayı yazın.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Plakayı yazın'), vs[90].plateNorm);
+    await user.click(screen.getByRole('button', { name: 'Geldi olarak işaretle' }));
+    expect(await screen.findByText('71 / 100 geldi')).toBeInTheDocument();
+  });
+});
