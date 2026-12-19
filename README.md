@@ -12,6 +12,23 @@ Araçlarınızı plakasıyla kaydedin, yıkama günü yıkanan araçları işare
 
 Telefona uygulama mağazası olmadan kurulur: Android'de Chrome → ⋮ → **Ana ekrana ekle**; iPhone'da Safari → Paylaş → **Ana Ekrana Ekle** (iPhone'da bildirimler yalnızca bu şekilde kurulunca çalışır, iOS 16.4+).
 
+## Tablet sürümü (Android APK, internetsiz)
+
+Tek bir Android tablet ya da telefonda, sunucusuz çalışır. Veriler yalnız o cihazda durur.
+
+- Açılınca doğrudan **Bugün**. Personel **Yıkayan** listesinden kendini seçer (seçim hatırlanır), plakayı kamerayla çeker ya da yazar → **Yıkandı**.
+- Araç ekleme, **Raporlar** ve **Ayarlar** **yönetici PIN'i** ile açılır (sağ üstte **Yönetici**). Uygulama arka plana geçince kendiliğinden kilitlenir. PIN ilk açılışta belirlenir.
+- Gün sonu bildirimi belirlenen saatte **tablette** çıkar; dokununca o günün listesi açılır.
+- **Ayarlar → Yedek al**: tüm veriler tek dosya olarak WhatsApp/e-posta/Drive ile gönderilir. **Yedekten yükle** ile yeni cihaza taşınır. Yedek 7 günden eskiyse Bugün ekranında hatırlatılır. PIN yedekte yoktur.
+
+**APK'yı almak**
+1. GitHub'da depo → **Settings → Secrets and variables → Actions → New repository secret**: adı `ANDROID_SIGNING_SEED`, değeri sizin belirleyeceğiniz en az 12 karakterlik bir parola. **Bu parolayı hiç değiştirmeyin**: uygulamanın imzası bundan üretilir; değişirse yeni sürüm eskisinin üzerine kurulamaz.
+2. **Actions → APK oluştur → Run workflow** (kod her güncellendiğinde kendiliğinden de çalışır).
+3. Depo ana sayfasında **Releases → Tablet uygulaması (APK)** → `YikamaTakip.apk` dosyasını tablette indirin, açın; Android "bilinmeyen kaynaklardan yükleme" izni isterse verin. Kamera ve bildirim izinlerine **İzin ver** deyin.
+4. Güncelleme: aynı şekilde yeni APK'yı indirip kurun; veriler korunur.
+
+Geliştirme: `npm run build:tablet` (Node 24 gerekir) web uygulamasını yerel modda derleyip `web/android` projesine kopyalar.
+
 ## Demo
 
 Firebase ayarı olmadan çalıştırıldığında uygulama **demo modunda** açılır (demo'da plaka okuma tarayıcının içinde yapılır): 100 örnek araç ve 9 haftalık geçmiş kayıt tarayıcıda oluşturulur, "Yetkili olarak gir" / "Personel olarak gir" düğmeleriyle girilir. Ayarlar'daki **Gün sonu bildirimini şimdi dene** düğmesi bildirimi hemen gösterir.
