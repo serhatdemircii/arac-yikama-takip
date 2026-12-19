@@ -30,7 +30,7 @@ describe('runEndOfDay', () => {
     expect(day.notifiedAt).toBeDefined();
     expect(m.calls).toHaveLength(1);
     expect(m.calls[0].tokens.sort()).toEqual(['bad', 'tokA']);
-    expect(m.calls[0].notification).toEqual({ title: 'Yıkama günü özeti', body: 'Bugün 1 araç yıkamaya gelmedi (1/2 geldi).' });
+    expect(m.calls[0].notification).toEqual({ title: 'Yıkama günü özeti', body: 'Bugün 1 araç yıkanmadı (1/2 yıkandı).' });
     expect(m.calls[0].data).toEqual({ url: '/gun/2026-12-22' });
   });
 
@@ -41,11 +41,11 @@ describe('runEndOfDay', () => {
     expect(m.calls).toHaveLength(1);
   });
 
-  it('herkes geldiyse olumlu mesaj', async () => {
+  it('herkes yıkandıysa olumlu mesaj', async () => {
     await db.doc('visits/2026-12-22_34A22').set(visit('2026-12-22', '34A22'));
     const m = fakeMessenger();
     await runEndOfDay(db, m, at('18:00'));
-    expect(m.calls[0].notification?.body).toBe('Bugün tüm araçlar geldi (2/2).');
+    expect(m.calls[0].notification?.body).toBe('Bugün tüm araçlar yıkandı (2/2).');
   });
 
   it('tatilde özet yazılır, mesaj gitmez', async () => {

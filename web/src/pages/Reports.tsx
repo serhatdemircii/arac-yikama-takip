@@ -64,10 +64,10 @@ export function Reports() {
     if (!computed) return;
     if (IS_EMBED) return setError(EMBED_BLOCKED);
     await downloadXlsx(`yikama-raporu_${range.from}_${range.to}.xlsx`, {
-      'Günlük': [['Tarih', 'Beklenen', 'Gelen', 'Gelmeyen', 'Tatil'],
+      'Günlük': [['Tarih', 'Beklenen', 'Yıkanan', 'Yıkanmayan', 'Tatil'],
         ...computed.daily.map((d) => [d.date, d.expected, d.arrived, d.expected - d.arrived, d.holiday ? 'Evet' : ''])],
       'Araçlar': toSheetRows(computed.stats),
-      'Kişiler': [['Kişi', 'Araç', 'Beklenen', 'Gelen', 'Gelmeyen', 'Gelme Oranı (%)'],
+      'Kişiler': [['Kişi', 'Araç', 'Beklenen', 'Yıkanan', 'Yıkanmayan', 'Yıkanma Oranı (%)'],
         ...computed.owners.map((o) => [o.ownerName, o.vehicles, o.expected, o.arrived, o.missed, Math.round(o.rate * 100)])],
       'Sık Aksatanlar': toSheetRows(computed.worst),
       'Personel': [['Personel', 'Yıkadığı', 'Çalıştığı gün', 'Günlük ort.', 'En yoğun gün', 'O gün'],
@@ -104,9 +104,9 @@ export function Reports() {
           <div className="hero">
             <Ring value={computed.expected ? computed.arrived / computed.expected : 0} size={104} stroke={10} />
             <div className="nums">
-              <div className="muted">Toplam gelme oranı</div>
-              <div className="stat g"><b>{computed.arrived}</b><span>geldi</span></div>
-              <div className="stat r"><b>{computed.expected - computed.arrived}</b><span>gelmedi · {computed.expected} beklenen</span></div>
+              <div className="muted">Toplam yıkanma oranı</div>
+              <div className="stat g"><b>{computed.arrived}</b><span>yıkandı</span></div>
+              <div className="stat r"><b>{computed.expected - computed.arrived}</b><span>yıkanmadı · {computed.expected} beklenen</span></div>
             </div>
           </div>
 
@@ -117,7 +117,7 @@ export function Reports() {
           <div className="card scroll-x" style={{ padding: 8 }}>
             {tab === 'daily' && (
               <table>
-                <thead><tr><th>Tarih</th><th className="num">Beklenen</th><th className="num">Gelen</th><th className="num">Gelmeyen</th><th /></tr></thead>
+                <thead><tr><th>Tarih</th><th className="num">Beklenen</th><th className="num">Yıkanan</th><th className="num">Yıkanmayan</th><th /></tr></thead>
                 <tbody>
                   {computed.daily.map((d) => (
                     <tr key={d.date}>
@@ -135,7 +135,7 @@ export function Reports() {
             )}
             {(tab === 'vehicles' || tab === 'worst') && (
               <table>
-                <thead><tr><th>Plaka</th><th>Sahibi</th><th className="num">Beklenen</th><th className="num">Gelmeyen</th><th className="num">Oran</th></tr></thead>
+                <thead><tr><th>Plaka</th><th>Sahibi</th><th className="num">Beklenen</th><th className="num">Yıkanmayan</th><th className="num">Oran</th></tr></thead>
                 <tbody>
                   {(tab === 'worst' ? computed.worst : computed.stats).map((s) => (
                     <tr key={s.plateNorm}>
@@ -167,7 +167,7 @@ export function Reports() {
             )}
             {tab === 'owners' && (
               <table>
-                <thead><tr><th>Kişi</th><th className="num">Araç</th><th className="num">Beklenen</th><th className="num">Gelmeyen</th><th className="num">Oran</th></tr></thead>
+                <thead><tr><th>Kişi</th><th className="num">Araç</th><th className="num">Beklenen</th><th className="num">Yıkanmayan</th><th className="num">Oran</th></tr></thead>
                 <tbody>
                   {computed.owners.map((o) => (
                     <tr key={o.ownerName}>

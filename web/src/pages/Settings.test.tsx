@@ -43,7 +43,7 @@ describe('Ayarlar', () => {
     await renderWithStore(<Settings />, 'yetkili');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Gün sonu bildirimini şimdi dene' }));
-    expect(await screen.findByText('Bugün 30 araç yıkamaya gelmedi (70/100 geldi).')).toBeInTheDocument();
+    expect(await screen.findByText('Bugün 30 araç yıkanmadı (70/100 yıkandı).')).toBeInTheDocument();
   });
 });
 

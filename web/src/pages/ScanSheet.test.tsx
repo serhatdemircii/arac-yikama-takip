@@ -23,8 +23,8 @@ describe('Kamerayla plaka okuma', () => {
     const { vs, user } = await setup((vs) => `TR\n${vs[90].plate}`);
     expect(await screen.findByRole('dialog', { name: 'Okunan plaka' })).toBeInTheDocument();
     expect(screen.getByText(vs[90].ownerName, { selector: '.scan-owner' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Geldi olarak işaretle' }));
-    expect(await screen.findByText('71 / 100 geldi')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yıkandı olarak işaretle' }));
+    expect(await screen.findByText('71 / 100 yıkandı')).toBeInTheDocument();
   });
 
   it('bir karakter farkta öneri sunar, öneriye dokununca işaretler', async () => {
@@ -35,13 +35,13 @@ describe('Kamerayla plaka okuma', () => {
     });
     expect(await screen.findByText('Bunu mu demek istediniz?')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: new RegExp(vs[95].plate) }));
-    expect(await screen.findByText('71 / 100 geldi')).toBeInTheDocument();
+    expect(await screen.findByText('71 / 100 yıkandı')).toBeInTheDocument();
   });
 
   it('zaten işaretli aracı söyler, düğme göstermez', async () => {
     await setup((vs) => vs[0].plate);
     expect(await screen.findByText('Bu araç zaten işaretli.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Geldi olarak işaretle' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Yıkandı olarak işaretle' })).toBeNull();
   });
 
   it('bugün yıkama günü olmayan aracı söyler', async () => {
@@ -51,15 +51,15 @@ describe('Kamerayla plaka okuma', () => {
     store.readPlate = async () => '06 ZZ 999';
     await userEvent.setup().upload(await screen.findByLabelText('Plakayı çek'), new File(['x'], 'f.jpg', { type: 'image/jpeg' }));
     expect(await screen.findByText('Bu aracın bugün yıkama günü değil.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Geldi olarak işaretle' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Yıkandı olarak işaretle' })).toBeNull();
   });
 
   it('okunamazsa söyler; elle düzeltip işaretlenebilir', async () => {
     const { vs, user } = await setup(() => new Error('ağ'));
     expect(await screen.findByText('Plaka okunamadı. Tekrar çekin ya da plakayı yazın.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Plakayı yazın'), vs[90].plateNorm);
-    await user.click(screen.getByRole('button', { name: 'Geldi olarak işaretle' }));
-    expect(await screen.findByText('71 / 100 geldi')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yıkandı olarak işaretle' }));
+    expect(await screen.findByText('71 / 100 yıkandı')).toBeInTheDocument();
   });
 });
 
@@ -83,16 +83,16 @@ describe('Yıkayan personel', () => {
     const select = await screen.findByLabelText('Yıkayan');
     expect((select as HTMLSelectElement).selectedOptions[0].textContent).toBe('Demo Personel');
     await user.selectOptions(select, 'Mehmet Usta');
-    await user.click(screen.getByRole('button', { name: 'Geldi olarak işaretle' }));
-    await screen.findByText('71 / 100 geldi');
+    await user.click(screen.getByRole('button', { name: 'Yıkandı olarak işaretle' }));
+    await screen.findByText('71 / 100 yıkandı');
     const visits = firstValue<import('@ayt/shared').Visit[]>((cb) => store.watchVisits('2026-12-22', cb));
     expect(visits.find((v) => v.plateNorm === vs[90].plateNorm)).toMatchObject({ washedByName: 'Mehmet Usta', markedBy: 'demo-staff' });
   });
 
-  it('gelenler listesinde yıkayanın adı görünür', async () => {
+  it('yıkananlar listesinde yıkayanın adı görünür', async () => {
     const { user } = await setup((vs) => vs[90].plate);
-    await user.click(await screen.findByRole('button', { name: 'Geldi olarak işaretle' }));
-    await user.click(await screen.findByRole('button', { name: /Gelenler/ }));
+    await user.click(await screen.findByRole('button', { name: 'Yıkandı olarak işaretle' }));
+    await user.click(await screen.findByRole('button', { name: /Yıkananlar/ }));
     expect((await screen.findAllByText(/Demo Personel ·/)).length).toBeGreaterThan(0);
   });
 });

@@ -48,7 +48,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
     setQ('');
     inputRef.current?.focus();
     if (arrivedSet.has(v.plateNorm)) return setMsg({ kind: 'warn', text: `${v.plate} zaten işaretli.` });
-    setMsg({ kind: 'ok', text: `${v.plate} geldi olarak işaretlendi.` });
+    setMsg({ kind: 'ok', text: `${v.plate} yıkandı olarak işaretlendi.` });
     try {
       await store.markArrived(date, v.plateNorm, user.uid, { uid: user.uid, name: user.name });
     } catch {
@@ -59,11 +59,11 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   async function markOrThrow(v: Vehicle, washer: WasherRef) {
     if (!user) return;
     await store.markArrived(date, v.plateNorm, user.uid, washer);
-    setMsg({ kind: 'ok', text: `${v.plate} geldi olarak işaretlendi.` });
+    setMsg({ kind: 'ok', text: `${v.plate} yıkandı olarak işaretlendi.` });
   }
 
   async function unmark(v: Vehicle) {
-    if (!user || !(await ask(`${v.plate} için "geldi" işareti kaldırılsın mı?`))) return;
+    if (!user || !(await ask(`${v.plate} için "yıkandı" işareti kaldırılsın mı?`))) return;
     try {
       await store.unmarkArrived(date, v.plateNorm, user.uid);
     } catch {
@@ -98,9 +98,9 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
         <div className="hero">
           <Ring value={summary.expected ? summary.arrived / summary.expected : 0} />
           <div className="nums">
-            <div className="sr-only">{`${summary.arrived} / ${summary.expected} geldi`}</div>
-            <div className="stat g" aria-hidden="true"><b>{summary.arrived}</b><span>geldi</span></div>
-            <div className="stat r" aria-hidden="true"><b>{summary.expected - summary.arrived}</b><span>gelmedi</span></div>
+            <div className="sr-only">{`${summary.arrived} / ${summary.expected} yıkandı`}</div>
+            <div className="stat g" aria-hidden="true"><b>{summary.arrived}</b><span>yıkandı</span></div>
+            <div className="stat r" aria-hidden="true"><b>{summary.expected - summary.arrived}</b><span>yıkanmadı</span></div>
             <div className="muted" aria-hidden="true">{summary.expected} araç bekleniyor</div>
           </div>
         </div>
@@ -119,7 +119,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
                   onClick={() => mark(v)}>
                   <span className="plate">{v.plate}</span>
                   <span className="sub" style={{ margin: 0, flex: 1 }}>{v.ownerName}</span>
-                  {arrivedSet.has(v.plateNorm) ? <span className="pill green">geldi</span> : <span className="pill gray">işaretle</span>}
+                  {arrivedSet.has(v.plateNorm) ? <span className="pill green">yıkandı</span> : <span className="pill gray">işaretle</span>}
                 </button>
               ))}
             </div>
@@ -131,8 +131,8 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
       {!day.holiday && (
         <>
           <div className="seg">
-            <button className={tab === 'missing' ? 'on' : ''} onClick={() => setTab('missing')}>Gelmeyenler ({missingList.length})</button>
-            <button className={tab === 'arrived' ? 'on' : ''} onClick={() => setTab('arrived')}>Gelenler ({arrivedList.length})</button>
+            <button className={tab === 'missing' ? 'on' : ''} onClick={() => setTab('missing')}>Yıkanmayanlar ({missingList.length})</button>
+            <button className={tab === 'arrived' ? 'on' : ''} onClick={() => setTab('arrived')}>Yıkananlar ({arrivedList.length})</button>
           </div>
           <div className="list">
             {shown.sort((a, b) => a.plateNorm.localeCompare(b.plateNorm)).map((v) => (
@@ -156,14 +156,14 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
                 {tab === 'missing' && v.ownerPhone && (
                   <a className="btn small" href={`tel:${v.ownerPhone}`} aria-label={`${v.ownerName} ara`}><Icon name="phone" size={16} /></a>
                 )}
-                {editable && tab === 'missing' && <button className="btn small primary" onClick={() => mark(v)}>Geldi</button>}
+                {editable && tab === 'missing' && <button className="btn small primary" onClick={() => mark(v)}>Yıkandı</button>}
                 {editable && tab === 'arrived' && (
                   <button className="btn small" onClick={() => unmark(v)} aria-label="Geri al"><Icon name="undo" size={16} /></button>
                 )}
               </div>
             ))}
             {shown.length === 0 && (
-              <div className="empty">{tab === 'missing' ? (summary.expected ? 'Tüm araçlar geldi 🎉' : 'Bu gün yıkama günü olan araç yok.') : 'Henüz gelen yok.'}</div>
+              <div className="empty">{tab === 'missing' ? (summary.expected ? 'Tüm araçlar yıkandı 🎉' : 'Bu gün yıkama günü olan araç yok.') : 'Henüz yıkanan yok.'}</div>
             )}
           </div>
         </>

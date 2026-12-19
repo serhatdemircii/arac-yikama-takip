@@ -1,12 +1,12 @@
 # Araç Yıkama Takip
 
-Araçlarınızı plakasıyla kaydedin, yıkama günü gelenleri işaretleyin; gün sonunda **gelmeyen araçlar** yetkilinin telefonuna bildirim olarak gitsin, haftalık/aylık raporları görün.
+Araçlarınızı plakasıyla kaydedin, yıkama günü yıkanan araçları işaretleyin; gün sonunda **yıkanmayan araçlar** yetkilinin telefonuna bildirim olarak gitsin, haftalık/aylık raporları görün.
 
-- **Kamerayla kayıt** — Personel **Çek** düğmesine basıp plakanın fotoğrafını çeker; uygulama plakayı okur, kartta araç sahibini gösterir, **Geldi olarak işaretle** ile kaydeder. Okuma hatalıysa en yakın plakayı önerir ya da elle düzeltilir. **Fotoğraf hiçbir yerde saklanmaz**; yalnızca okunan plaka yazısı kullanılır.
+- **Kamerayla kayıt** — Personel **Çek** düğmesine basıp plakanın fotoğrafını çeker; uygulama plakayı okur, kartta araç sahibini gösterir, **Yıkandı olarak işaretle** ile kaydeder. Okuma hatalıysa en yakın plakayı önerir ya da elle düzeltilir. **Fotoğraf hiçbir yerde saklanmaz**; yalnızca okunan plaka yazısı kullanılır.
 - **Yıkayan personel** — Her kayıtta aracı kimin yıkadığı tutulur (varsayılan: giriş yapan personel, kartta değiştirilebilir; yetkili gün detayında düzeltebilir).
-- **Bugün** — plakayı yazın (ör. `34abc`), öneriden seçin ya da Enter'a basın → "Geldi". Üstte `70 / 100 geldi` sayacı, altta gelmeyenler listesi (telefonla arama düğmesiyle).
+- **Bugün** — plakayı yazın (ör. `34abc`), öneriden seçin ya da Enter'a basın → "Yıkandı". Üstte `70 / 100 yıkandı` sayacı, altta yıkanmayanlar listesi (telefonla arama düğmesiyle).
 - **Araçlar** — plaka, sahibi, telefon, yıkama günü (haftada birden fazla olabilir). Excel'den toplu yükleme (şablon uygulamada indirilebilir).
-- **Raporlar** (yetkili) — günlük özet, araç bazında gelme oranı, kişiye göre toplam, sık aksatanlar, **personel** (kim kaç araç yıkadı, günlük ortalama, en yoğun gün). Excel indir, yazdır/PDF.
+- **Raporlar** (yetkili) — günlük özet, araç bazında yıkanma oranı, kişiye göre toplam, sık aksatanlar, **personel** (kim kaç araç yıkadı, günlük ortalama, en yoğun gün). Excel indir, yazdır/PDF.
 - **Ayarlar** (yetkili) — gün sonu bildirim saati (varsayılan 18:00), tatil günleri, kullanıcılar ve roller, bu cihazda bildirimleri açma.
 - **Roller** — *Personel* giriş yapar ve araç işaretler (yalnızca bugünü). *Yetkili* her şeyi yapar, geçmiş günleri düzeltebilir, bildirim alır.
 

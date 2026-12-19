@@ -78,7 +78,7 @@ export function Settings() {
           </label>
           <button className="btn">Saati kaydet</button>
         </form>
-        <p className="muted">Bu saatte, o gün gelmeyen araç sayısı yetkililerin telefonuna bildirim olarak gider.</p>
+        <p className="muted">Bu saatte, o gün yıkanmayan araç sayısı yetkililerin telefonuna bildirim olarak gider.</p>
         <p className="muted">{pushMsg}</p>
         <button className="btn primary" onClick={enablePush}>Bu cihazda bildirimleri aç</button>
         {store.simulateEndOfDay && (
@@ -88,7 +88,7 @@ export function Settings() {
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Tatil günleri</h2>
-        <p className="muted">Tatil günlerinde hiçbir araç "gelmedi" sayılmaz ve bildirim gönderilmez.</p>
+        <p className="muted">Tatil günlerinde hiçbir araç "yıkanmadı" sayılmaz ve bildirim gönderilmez.</p>
         <form onSubmit={addHoliday} className="row" style={{ alignItems: 'flex-end' }}>
           <label style={{ flex: 1, margin: 0 }}>Tatil günü ekle
             <input type="date" value={newHoliday} onChange={(e) => setNewHoliday(e.target.value)} />
@@ -137,7 +137,7 @@ export function Settings() {
           <div className="push-app"><Icon name="drop" size={14} /> Yıkama Takip · şimdi</div>
           <b>Yıkama günü özeti</b>
           <div>{notice}</div>
-          <div className="push-hint">Gerçek uygulamada bu bildirim yetkilinin telefonuna gelir; dokununca gelmeyenler listesi açılır.</div>
+          <div className="push-hint">Gerçek uygulamada bu bildirim yetkilinin telefonuna gelir; dokununca yıkanmayanlar listesi açılır.</div>
         </div>
       )}
     </div>

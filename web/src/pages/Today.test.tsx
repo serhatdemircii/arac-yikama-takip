@@ -10,9 +10,9 @@ function firstValue<T>(watch: (cb: (v: T) => void) => () => void): T {
 }
 
 describe('Bugün ekranı', () => {
-  it('sayaç gelen/beklenen gösterir', async () => {
+  it('sayaç yıkanan/beklenen gösterir', async () => {
     await renderWithStore(<Today />);
-    expect(await screen.findByText('70 / 100 geldi')).toBeInTheDocument();
+    expect(await screen.findByText('70 / 100 yıkandı')).toBeInTheDocument();
   });
 
   it('plakanın bir kısmı yazılınca öneri çıkar, Enter ile işaretlenir', async () => {
@@ -26,7 +26,7 @@ describe('Bugün ekranı', () => {
     expect(within(sug).getAllByText(target.plate.slice(0, 2), { exact: false }).length).toBeGreaterThan(0);
     await user.clear(input);
     await user.type(input, `${target.plate.toLowerCase()}{Enter}`);
-    expect(await screen.findByText('71 / 100 geldi')).toBeInTheDocument();
+    expect(await screen.findByText('71 / 100 yıkandı')).toBeInTheDocument();
     expect(input).toHaveValue('');
   });
 
@@ -39,7 +39,7 @@ describe('Bugün ekranı', () => {
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('Plaka yazın'), '06zz999{Enter}');
     expect(await screen.findByText('Bu aracın bugün yıkama günü değil.')).toBeInTheDocument();
-    expect(screen.getByText('70 / 100 geldi')).toBeInTheDocument();
+    expect(screen.getByText('70 / 100 yıkandı')).toBeInTheDocument();
   });
 
   it('kayıtlı olmayan plakada uyarır', async () => {
