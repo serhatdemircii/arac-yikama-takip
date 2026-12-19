@@ -1,0 +1,59 @@
+import { expectedVehicles } from './schedule';
+import type { DayInfo, DaySummary, OwnerStat, Vehicle, VehicleStat, Visit } from './types';
+
+const rateOf = (expected: number, arrived: number) => (expected === 0 ? 1 : arrived / expected);
+
+function arrivedSet(visits: Visit[]): Set<string> {
+  return new Set(visits.map((v) => `${v.date}_${v.plateNorm}`));
+}
+
+export function summarizeDay(vehicles: Vehicle[], day: DayInfo, visits: Visit[]): DaySummary {
+  const seen = arrivedSet(visits);
+  const expected = expectedVehicles(vehicles, day);
+  const missing = expected.filter((v) => !seen.has(`${day.date}_${v.plateNorm}`)).map((v) => v.plateNorm);
+  return { date: day.date, expected: expected.length, arrived: expected.length - missing.length, missing, holiday: day.holiday };
+}
+
+export function periodReport(vehicles: Vehicle[], days: DayInfo[], visits: Visit[]): VehicleStat[] {
+  const seen = arrivedSet(visits);
+  const stats = new Map<string, VehicleStat>();
+  for (const day of days) {
+    for (const v of expectedVehicles(vehicles, day)) {
+      let s = stats.get(v.plateNorm);
+      if (!s) {
+        s = { plateNorm: v.plateNorm, plate: v.plate, ownerName: v.ownerName, expected: 0, arrived: 0, missed: 0, rate: 1 };
+        stats.set(v.plateNorm, s);
+      }
+      s.expected++;
+      if (seen.has(`${day.date}_${v.plateNorm}`)) s.arrived++;
+      else s.missed++;
+    }
+  }
+  const list = [...stats.values()];
+  for (const s of list) s.rate = rateOf(s.expected, s.arrived);
+  return list.sort((a, b) => a.rate - b.rate || b.missed - a.missed || a.plateNorm.localeCompare(b.plateNorm));
+}
+
+const ownerKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr-TR');
+
+export function ownerReport(stats: VehicleStat[]): OwnerStat[] {
+  const map = new Map<string, OwnerStat>();
+  for (const s of stats) {
+    const key = ownerKey(s.ownerName);
+    let o = map.get(key);
+    if (!o) {
+      o = { ownerName: s.ownerName.trim().replace(/\s+/g, ' '), vehicles: 0, expected: 0, arrived: 0, missed: 0, rate: 1 };
+      map.set(key, o);
+    }
+    o.vehicles++; o.expected += s.expected; o.arrived += s.arrived; o.missed += s.missed;
+  }
+  const list = [...map.values()];
+  for (const o of list) o.rate = rateOf(o.expected, o.arrived);
+  return list.sort((a, b) => a.rate - b.rate || b.missed - a.missed || a.ownerName.localeCompare(b.ownerName, 'tr'));
+}
+
+export function worstOffenders(stats: VehicleStat[], limit: number): VehicleStat[] {
+  return stats.filter((s) => s.missed > 0)
+    .sort((a, b) => b.missed - a.missed || a.rate - b.rate || a.plateNorm.localeCompare(b.plateNorm))
+    .slice(0, limit);
+}
