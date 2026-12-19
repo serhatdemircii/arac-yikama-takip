@@ -36,6 +36,9 @@ export interface DataStore {
   createUser(input: NewUserInput): Promise<void>;
   setRole(uid: string, role: Role): Promise<void>;
 
+  /** Fotoğraftaki yazıyı okur; fotoğraf saklanmaz */
+  readPlate(image: Blob): Promise<string>;
+
   enablePush(uid: string): Promise<void>;
   /** İzin zaten verilmişse jetonu sessizce yeniler (jetonlar zamanla değişir) */
   refreshPush?(uid: string): Promise<void>;

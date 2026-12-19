@@ -81,7 +81,10 @@ function seed(now: Date): DemoState {
   };
 }
 
-export function createDemoStore(clock: () => Date = () => new Date()): DataStore & { reset(): void } {
+export function createDemoStore(
+  clock: () => Date = () => new Date(),
+  opts: { ocr?: (image: Blob) => Promise<string> } = {},
+): DataStore & { reset(): void } {
   let state: DemoState;
   try {
     const raw = localStorage.getItem(KEY);
@@ -163,6 +166,11 @@ export function createDemoStore(clock: () => Date = () => new Date()): DataStore
     },
     async setRole(uid, role: Role) {
       state.users = state.users.map((u) => u.uid === uid ? { ...u, role } : u); save();
+    },
+
+    async readPlate(image) {
+      const ocr = opts.ocr ?? (await import('../lib/tesseract')).ocrInBrowser;
+      return ocr(image);
     },
 
     async enablePush() {

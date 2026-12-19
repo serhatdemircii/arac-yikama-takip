@@ -60,3 +60,8 @@ it('yeniden aktif edilen araç pasif günlerinde beklenmez (demo katmanı)', asy
   const back = first<Vehicle[]>((cb) => s.watchVehicles(cb)).find((x) => x.plateNorm === v.plateNorm)!;
   expect(back.inactivePeriods).toEqual([{ from: '2026-12-01', to: '2026-12-21' }]);
 });
+
+it('readPlate tarayıcı okuyucusunun metnini döndürür', async () => {
+  const s = createDemoStore(() => NOW, { ocr: async (b) => `oku:${b.size}` });
+  expect(await s.readPlate(new Blob(['abc']))).toBe('oku:3');
+});

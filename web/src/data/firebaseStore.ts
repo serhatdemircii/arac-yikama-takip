@@ -8,6 +8,7 @@ import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/
 import { dayKeyOf, DEFAULT_NOTIFY_TIME, reactivate } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit } from '@ayt/shared';
 import type { DataStore, Settings } from './store';
+import { blobToBase64 } from '../lib/image';
 import { enableFcmPush, rememberToken, savedToken } from '../lib/push';
 
 const toVisit = (d: Record<string, unknown>): Visit => ({
@@ -124,6 +125,11 @@ export function createFirebaseStore(config: FirebaseOptions, opts: { emulators?:
       catch (e) { throw new Error((e as Error).message || 'Kullanıcı oluşturulamadı.'); }
     },
     async setRole(uid, role) { await httpsCallable(functions, 'setRole')({ uid, role }); },
+
+    async readPlate(image) {
+      const res = await httpsCallable<{ image: string }, { text: string }>(functions, 'readPlate')({ image: await blobToBase64(image) });
+      return res.data.text;
+    },
 
     async enablePush(uid) {
       const token = await enableFcmPush(app, opts.vapidKey);
