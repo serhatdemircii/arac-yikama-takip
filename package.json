@@ -1,0 +1,13 @@
+{
+  "name": "arac-yikama-takip",
+  "private": true,
+  "workspaces": ["shared"],
+  "scripts": {
+    "test": "vitest run --project shared",
+    "test:shared": "vitest run --project shared"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
