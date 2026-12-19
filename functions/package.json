@@ -1,0 +1,9 @@
+{
+  "name": "functions",
+  "private": true,
+  "main": "lib/index.js",
+  "engines": { "node": "20" },
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "firebase-admin": "^13.0.2", "firebase-functions": "^6.2.0" },
+  "devDependencies": { "esbuild": "^0.24.2" }
+}
