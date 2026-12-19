@@ -1,0 +1,57 @@
+# Araç Yıkama Takip
+
+Araçlarınızı plakasıyla kaydedin, yıkama günü gelenleri işaretleyin; gün sonunda **gelmeyen araçlar** yetkilinin telefonuna bildirim olarak gitsin, haftalık/aylık raporları görün.
+
+- **Bugün** — plakayı yazın (ör. `34abc`), öneriden seçin ya da Enter'a basın → "Geldi". Üstte `70 / 100 geldi` sayacı, altta gelmeyenler listesi (telefonla arama düğmesiyle).
+- **Araçlar** — plaka, sahibi, telefon, yıkama günü (haftada birden fazla olabilir). Excel'den toplu yükleme (şablon uygulamada indirilebilir).
+- **Raporlar** (yetkili) — günlük özet, araç bazında gelme oranı, kişiye göre toplam, sık aksatanlar. Excel indir, yazdır/PDF.
+- **Ayarlar** (yetkili) — gün sonu bildirim saati (varsayılan 18:00), tatil günleri, kullanıcılar ve roller, bu cihazda bildirimleri açma.
+- **Roller** — *Personel* giriş yapar ve araç işaretler (yalnızca bugünü). *Yetkili* her şeyi yapar, geçmiş günleri düzeltebilir, bildirim alır.
+
+Telefona uygulama mağazası olmadan kurulur: Android'de Chrome → ⋮ → **Ana ekrana ekle**; iPhone'da Safari → Paylaş → **Ana Ekrana Ekle** (iPhone'da bildirimler yalnızca bu şekilde kurulunca çalışır, iOS 16.4+).
+
+## Demo
+
+Firebase ayarı olmadan çalıştırıldığında uygulama **demo modunda** açılır: 100 örnek araç ve 9 haftalık geçmiş kayıt tarayıcıda oluşturulur, "Yetkili olarak gir" / "Personel olarak gir" düğmeleriyle girilir. Ayarlar'daki **Gün sonu bildirimini şimdi dene** düğmesi bildirimi hemen gösterir.
+
+```
+npm install
+npm run build:demo        # web/dist içinde demo sürümü
+npx -w web vite preview   # http://localhost:4173
+```
+
+## Gerçek kurulum (Firebase)
+
+1. **Firebase projesi** — <https://console.firebase.google.com> → Proje ekle. Proje ayarlarında konum olarak Avrupa'yı (ör. `eur3`) seçin.
+2. **Blaze planı** — Gün sonu bildirimi zamanlanmış bir fonksiyonla çalışır; bunun için "Kullandıkça öde" planı gerekir. 100 araçlık kullanım ücretsiz kotanın içinde kalır; bütçe uyarısı (ör. 1 $) koymanız önerilir.
+3. **Hizmetleri açın** — Authentication → E-posta/Şifre; Firestore Database (üretim modu, `eur3`); Cloud Messaging.
+4. **Web uygulaması ekleyin** — Proje ayarları → Uygulama ekle → Web. Verilen değerleri `web/.env.example`'ı `web/.env` olarak kopyalayıp doldurun. Cloud Messaging → Web Push sertifikaları → **Anahtar çifti oluştur** → `VITE_FIREBASE_VAPID_KEY`.
+5. **Proje kimliği** — `.firebaserc` içindeki `arac-yikama-takip` değerini kendi proje kimliğinizle değiştirin.
+6. **Yayınlayın**
+   ```
+   npm install
+   npx firebase login
+   npm run deploy
+   ```
+   Uygulama `https://<proje-kimliği>.web.app` adresinde açılır.
+7. **İlk yetkili** — Firebase konsolu → Proje ayarları → Hizmet hesapları → Yeni özel anahtar oluştur (JSON dosyasını kimseyle paylaşmayın, depoya koymayın):
+   ```
+   GOOGLE_APPLICATION_CREDENTIALS=./servis-hesabi.json GCLOUD_PROJECT=<proje-kimliği> \
+     npm run create-admin -- yetkili@firma.com GüçlüBirŞifre "Ad Soyad"
+   ```
+   Diğer kullanıcıları uygulamada **Ayarlar → Kullanıcı ekle** ile oluşturun.
+8. **Bildirim** — Yetkili telefonda uygulamayı ana ekrana ekleyip açar, **Ayarlar → Bu cihazda bildirimleri aç** der ve izin verir.
+
+## Geliştirme
+
+| Komut | Ne yapar |
+|---|---|
+| `npm test` | İş kuralları ve ekran testleri |
+| `npm run test:rules` | Firestore güvenlik kuralları (emülatör, Java gerekir) |
+| `npm run test:functions` | Gün sonu bildirimi ve kullanıcı yönetimi (emülatör) |
+| `npm run test:e2e` | Tarayıcıda uçtan uca deneme (emülatör + Playwright) |
+| `npm run test:all` | Hepsi |
+
+Yapı: `shared/` iş kuralları (plaka, takvim, raporlar, Excel ayrıştırma) · `functions/` gün sonu bildirimi ve kullanıcı oluşturma · `web/` uygulama (React, PWA) · `firestore.rules` yetkiler. Tasarım: `docs/superpowers/specs/`.
+
+Kişisel veriler (ad, telefon) yalnızca giriş yapmış kullanıcılara açıktır; KVKK kapsamında aydınlatma metninizi araç sahiplerine iletmeyi unutmayın.
