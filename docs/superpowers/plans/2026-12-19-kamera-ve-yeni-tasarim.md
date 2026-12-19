@@ -63,3 +63,16 @@
 **Files:** Modify `README.md` (Cloud Vision API'yi açma adımı, kamera kullanımı), `package.json`
 - [ ] `npm run test:all` yeşil; `npm run build:embed` çıktısında `ocr/` dosyaları var; demo sayfası güncellenir.
 - [ ] Commit `kamera ve tasarım: kılavuz ve demo`.
+
+### Task 7: Yıkayan personel kaydı ve personel raporu
+(Kullanıcı ekledi: "yıkayan kişinin kayıt edilmesi lazım", "1 yönetici 6 personel gibi düşün".)
+**Files:** Modify `shared/src/types.ts`, `shared/src/reports.ts`, `firestore.rules`, `functions/src/users.ts`, `web/src/data/*`, `web/src/pages/{ScanSheet,DayView,Reports}.tsx`, `e2e/seed.mjs`, `scripts/create-admin.mjs`; Test `shared/test/reports.test.ts`, `rules-test/firestore.rules.test.ts`, `functions/test/users.test.ts`, `web/src/pages/ScanSheet.test.tsx`, `web/src/pages/Reports.test.tsx`
+**Kararlar:** Her personelin kendi girişi vardır; onay kartında "Yıkayan" varsayılan olarak giriş yapan kişidir, değiştirilebilir (ortak telefon için). Yetkili gün detayında yıkayanı düzeltebilir. Eski kayıtlarda yıkayan yoksa işaretleyen kişi sayılır.
+**Interfaces — Produces:**
+- `Visit.washedBy?: string`, `Visit.washedByName?: string`; `Washer { uid: string; name: string; active: boolean }`.
+- `washers/{uid}` koleksiyonu (ad listesi; üyeler okur, yalnız sunucu/yetkili yazar) — `createUserCore` ve `create-admin` yazar.
+- `DataStore.markArrived(date, plateNorm, uid, washer?: { uid: string; name: string })`, `DataStore.setWasher(date, plateNorm, washer)`, `DataStore.watchWashers(cb)`.
+- `washerReport(visits: Visit[], washers: Washer[], days: string[]): WasherStat[]` — `WasherStat { uid, name, washed, daysWorked, perDay, busiestDate: string | null, busiestCount }`, `washed` azalan.
+- Kurallar: visit `washedBy` varsa `washers/{washedBy}` mevcut olmalı; yetkili yalnız `washedBy/washedByName` alanlarını güncelleyebilir.
+- [ ] Testler: `washerReport` (eski kayıt markedBy'a düşer, gün ortalaması, en yoğun gün); kurallar (olmayan yıkayan reddedilir, yetkili yıkayanı değiştirir, personel değiştiremez); `createUserCore` `washers/{uid}` yazar; onay kartında yıkayan değiştirilince kayıt o kişiye yazılır; Raporlar "Personel" sekmesi.
+- [ ] FAIL → uygula → PASS → commit `yıkayan personel ve personel raporu`.
