@@ -17,6 +17,7 @@
     "build:demo": "VITE_DEMO=1 npm -w web run build",
     "create-admin": "node scripts/create-admin.mjs",
     "deploy": "npm run build && firebase deploy",
+    "build:tablet": "VITE_LOCAL=1 npm -w web run build && npm -w web exec cap sync android",
     "build:embed": "VITE_DEMO=1 VITE_EMBED=1 npm -w web run build"
   },
   "devDependencies": {

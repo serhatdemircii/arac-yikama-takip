@@ -4,13 +4,14 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const embed = process.env.VITE_EMBED === '1';
+const local = process.env.VITE_LOCAL === '1'; // tablet (Android) derlemesi
 
 export default defineConfig({
   base: embed ? './' : (process.env.VITE_BASE ?? '/'),
   plugins: [
     react(),
     VitePWA({
-      disable: embed, // gömülü demo sayfasında servis çalışanı yok
+      disable: embed || local, // gömülü demo ve tablet uygulamasında servis çalışanı yok
       registerType: 'autoUpdate',
       manifest: {
         name: 'Araç Yıkama Takip', short_name: 'Yıkama', lang: 'tr', display: 'standalone',

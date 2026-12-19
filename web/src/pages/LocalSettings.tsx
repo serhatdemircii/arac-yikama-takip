@@ -80,7 +80,7 @@ export function LocalSettings({ onToast }: { onToast: (t: string) => void }) {
         <div className="row">
           <button className="btn primary" onClick={backup}>Yedek al</button>
           <button className="btn" onClick={() => fileRef.current?.click()}>Yedekten yükle</button>
-          <input ref={fileRef} type="file" accept=".json,application/json" hidden aria-label="Yedek dosyası"
+          <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} aria-label="Yedek dosyası"
             onChange={(e) => restore(e.target.files?.[0])} />
         </div>
       </div>

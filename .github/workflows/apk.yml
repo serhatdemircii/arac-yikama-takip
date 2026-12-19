@@ -1,0 +1,83 @@
+# Tablet (Android) uygulamasını derler ve "tablet-son" sürüm sayfasına YikamaTakip.apk olarak koyar.
+# Gerekli tek gizli: ANDROID_SIGNING_SEED (depo → Settings → Secrets and variables → Actions).
+# Bu parolayı hiç değiştirmeyin: değişirse yeni APK eski uygulamanın üzerine kurulamaz.
+name: APK oluştur
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/determined-pascal-pzs86n]
+    paths: ['web/**', 'shared/**', 'scripts/android-keystore.py', '.github/workflows/apk.yml', 'package-lock.json']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Kurulum
+        run: npm ci
+
+      - name: Testler
+        run: npx vitest run --project shared --project web
+
+      - name: Uygulamayı derle
+        run: npm run build:tablet
+
+      - name: İmza anahtarı
+        id: key
+        env:
+          SEED: ${{ secrets.ANDROID_SIGNING_SEED }}
+        run: |
+          if [ -z "$SEED" ]; then
+            echo "::warning::ANDROID_SIGNING_SEED gizlisi yok: APK deneme anahtarıyla derlenir ve yayınlanmaz."
+            SEED=gecici-deneme-anahtari; echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+          pip install --quiet cryptography
+          ANDROID_SIGNING_SEED="$SEED" python3 scripts/android-keystore.py "$RUNNER_TEMP/ks.p12" > "$RUNNER_TEMP/ks.env"
+          echo "::add-mask::$(grep '^KEYSTORE_PASSWORD=' "$RUNNER_TEMP/ks.env" | cut -d= -f2)"
+          echo "cert=$(grep '^CERT_SHA256=' "$RUNNER_TEMP/ks.env" | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: APK
+        working-directory: web/android
+        run: |
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/ks.p12"
+          export ANDROID_KEYSTORE_PASSWORD="$(grep '^KEYSTORE_PASSWORD=' "$RUNNER_TEMP/ks.env" | cut -d= -f2)"
+          export VERSION_CODE="${{ github.run_number }}"
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/YikamaTakip.apk"
+          ls -la "$GITHUB_WORKSPACE/YikamaTakip.apk"
+
+      - name: Sürüm sayfasına koy
+        if: steps.key.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Sürüm 1.${{ github.run_number }} ($(date -u +%Y-%m-%d)). Tablete kurmak için aşağıdaki YikamaTakip.apk dosyasını indirin. İmza: ${{ steps.key.outputs.cert }}"
+          gh release view tablet-son >/dev/null 2>&1 || gh release create tablet-son --target "${{ github.sha }}" --title "Tablet uygulaması (APK)" --notes "$NOTES"
+          gh release edit tablet-son --notes "$NOTES"
+          gh release upload tablet-son YikamaTakip.apk --clobber
+
+      - name: Gizli dosyaları sil
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ks.p12" "$RUNNER_TEMP/ks.env"
