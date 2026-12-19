@@ -1,5 +1,5 @@
 import {
-  addDays, dayKeyOf, formatPlate, istanbulDate, notificationBody, NOTIFY_TITLE, summarizeDay, weekdayOf,
+  addDays, dayKeyOf, formatPlate, istanbulDate, notificationBody, NOTIFY_TITLE, reactivate, summarizeDay, weekdayOf,
 } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit, Weekday } from '@ayt/shared';
 import type { AppUser, DataStore, Settings, Unsub } from './store';
@@ -126,8 +126,8 @@ export function createDemoStore(clock: () => Date = () => new Date()): DataStore
     async deactivateVehicle(plateNorm, today) {
       state.vehicles = state.vehicles.map((v) => v.plateNorm === plateNorm ? { ...v, active: false, deactivatedDate: today } : v); save();
     },
-    async reactivateVehicle(plateNorm) {
-      state.vehicles = state.vehicles.map((v) => v.plateNorm === plateNorm ? { ...v, active: true, deactivatedDate: null } : v); save();
+    async reactivateVehicle(plateNorm, today) {
+      state.vehicles = state.vehicles.map((v) => v.plateNorm === plateNorm ? reactivate(v, today) : v); save();
     },
     async importVehicles(vs) {
       const keys = new Set(vs.map((v) => v.plateNorm));

@@ -51,3 +51,12 @@ describe('demo veri katmanı', () => {
     expect(user).toMatchObject({ role: 'admin' });
   });
 });
+
+it('yeniden aktif edilen araç pasif günlerinde beklenmez (demo katmanı)', async () => {
+  const s = createDemoStore(() => NOW);
+  const v = first<Vehicle[]>((cb) => s.watchVehicles(cb))[0];
+  await s.deactivateVehicle(v.plateNorm, '2026-12-01');
+  await s.reactivateVehicle(v.plateNorm, '2026-12-22');
+  const back = first<Vehicle[]>((cb) => s.watchVehicles(cb)).find((x) => x.plateNorm === v.plateNorm)!;
+  expect(back.inactivePeriods).toEqual([{ from: '2026-12-01', to: '2026-12-21' }]);
+});

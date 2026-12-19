@@ -18,7 +18,7 @@ export interface DataStore {
   watchVehicles(cb: (vs: Vehicle[]) => void): Unsub;
   saveVehicle(v: Vehicle): Promise<void>;
   deactivateVehicle(plateNorm: string, today: string): Promise<void>;
-  reactivateVehicle(plateNorm: string): Promise<void>;
+  reactivateVehicle(plateNorm: string, today: string): Promise<void>;
   importVehicles(vs: Vehicle[]): Promise<void>;
 
   watchVisits(date: string, cb: (vs: Visit[]) => void): Unsub;

@@ -56,7 +56,7 @@ export function Vehicles() {
             </div>
             {v.ownerPhone && <a className="btn small" href={`tel:${v.ownerPhone}`} aria-label="Ara"><Icon name="phone" size={16} /></a>}
             {admin && v.active && <button className="btn small" onClick={() => setEditing(v)}>Düzenle</button>}
-            {admin && !v.active && <button className="btn small" onClick={() => store.reactivateVehicle(v.plateNorm)}>Aktif et</button>}
+            {admin && !v.active && <button className="btn small" onClick={() => store.reactivateVehicle(v.plateNorm, today)}>Aktif et</button>}
           </div>
         ))}
         {list.length === 0 && <div className="empty">{q ? 'Eşleşen araç yok.' : 'Henüz araç yok.'}</div>}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { istanbulDate, dayKeyOf, weekdayOf, isExpected, expectedVehicles, datesBetween } from '../src/schedule';
+import { istanbulDate, dayKeyOf, weekdayOf, isExpected, expectedVehicles, datesBetween, reactivate } from '../src/schedule';
 import type { Vehicle } from '../src/types';
 
 const v: Vehicle = {
@@ -34,3 +34,22 @@ describe('expectedVehicles', () => {
 
 it('datesBetween yıl geçişinde iki uç dahil', () =>
   expect(datesBetween('2026-12-30', '2027-01-02')).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']));
+
+describe('pasif dönemler', () => {
+  const back = { ...v, inactivePeriods: [{ from: '2026-12-08', to: '2026-12-21' }] };
+  it('yeniden aktif edilen araç pasif olduğu günlerde beklenmez', () => {
+    expect(isExpected(back, '2026-12-08')).toBe(false);
+    expect(isExpected(back, '2026-12-15')).toBe(false);
+  });
+  it('pasif dönemden önce ve sonra beklenir', () => {
+    expect(isExpected(back, '2026-12-01')).toBe(true);
+    expect(isExpected(back, '2026-12-22')).toBe(true);
+  });
+});
+
+it('reactivate: pasif dönemi kaydeder', () => {
+  const off = { ...v, active: false, deactivatedDate: '2026-12-08' };
+  const on = reactivate(off, '2026-12-22');
+  expect(on).toMatchObject({ active: true, deactivatedDate: null, inactivePeriods: [{ from: '2026-12-08', to: '2026-12-21' }] });
+  expect(isExpected(on, '2026-12-15')).toBe(false);
+});

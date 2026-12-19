@@ -54,3 +54,11 @@ describe('VehicleForm', () => {
     }));
   });
 });
+
+it('düzenlemede pasif dönem geçmişi korunur', async () => {
+  const onSave = vi.fn(async () => {});
+  const v = { ...existing, inactivePeriods: [{ from: '2026-12-08', to: '2026-12-14' }] };
+  render(<VehicleForm vehicle={v} vehicles={[v]} today="2026-12-19" onSave={onSave} onClose={() => {}} />);
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Kaydet' }));
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ inactivePeriods: [{ from: '2026-12-08', to: '2026-12-14' }] }));
+});

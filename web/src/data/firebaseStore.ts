@@ -5,7 +5,7 @@ import {
   serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type Firestore,
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
-import { dayKeyOf, DEFAULT_NOTIFY_TIME } from '@ayt/shared';
+import { dayKeyOf, DEFAULT_NOTIFY_TIME, reactivate } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit } from '@ayt/shared';
 import type { DataStore, Settings } from './store';
 import { enableFcmPush } from '../lib/push';
@@ -67,7 +67,11 @@ export function createFirebaseStore(config: FirebaseOptions, opts: { emulators?:
     watchVehicles: (cb) => onSnapshot(collection(db, 'vehicles'), (s) => cb(s.docs.map((d) => d.data() as Vehicle))),
     saveVehicle: (v) => setDoc(doc(db, 'vehicles', v.plateNorm), v),
     deactivateVehicle: (p, today) => updateDoc(doc(db, 'vehicles', p), { active: false, deactivatedDate: today }),
-    reactivateVehicle: (p) => updateDoc(doc(db, 'vehicles', p), { active: true, deactivatedDate: null }),
+    async reactivateVehicle(p, today) {
+      const ref = doc(db, 'vehicles', p);
+      const v = (await getDoc(ref)).data() as Vehicle | undefined;
+      if (v) await setDoc(ref, reactivate(v, today));
+    },
     async importVehicles(vs) {
       for (const part of chunks(vs, 400)) {
         const b = writeBatch(db);

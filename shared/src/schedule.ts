@@ -38,6 +38,7 @@ export function isExpected(v: Vehicle, date: string): boolean {
   if (date < v.createdDate) return false;
   if (v.deactivatedDate !== null && date >= v.deactivatedDate) return false;
   if (!v.active && v.deactivatedDate === null) return false;
+  if (v.inactivePeriods?.some((p) => date >= p.from && date <= p.to)) return false;
   return v.washDays.includes(weekdayOf(date));
 }
 
@@ -50,4 +51,11 @@ export function datesBetween(from: string, to: string): string[] {
   const out: string[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
   return out;
+}
+
+/** Pasif aracı yeniden aktif eder; pasif kaldığı dönemi geçmiş raporlar için saklar. */
+export function reactivate(v: Vehicle, today: string): Vehicle {
+  const periods = [...(v.inactivePeriods ?? [])];
+  if (v.deactivatedDate && v.deactivatedDate < today) periods.push({ from: v.deactivatedDate, to: addDays(today, -1) });
+  return { ...v, active: true, deactivatedDate: null, inactivePeriods: periods };
 }

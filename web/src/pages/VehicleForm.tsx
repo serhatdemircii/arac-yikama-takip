@@ -40,6 +40,7 @@ export function VehicleForm({ vehicle, vehicles, today, onSave, onClose }: Props
     setBusy(true);
     try {
       await onSave({
+        ...vehicle,
         plateNorm, plate: formatPlate(plateNorm), ownerName: ownerName.trim(), ownerPhone: ownerPhone.trim(),
         washDays, note: note.trim(),
         active: vehicle?.active ?? true, createdDate: vehicle?.createdDate ?? today, deactivatedDate: vehicle?.deactivatedDate ?? null,

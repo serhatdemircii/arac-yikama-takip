@@ -3,6 +3,8 @@ export interface Vehicle {
   plateNorm: string; plate: string; ownerName: string; ownerPhone: string;
   washDays: Weekday[]; note: string; active: boolean;
   createdDate: string; deactivatedDate: string | null;
+  /** Daha önce pasif kalıp yeniden aktif edildiği dönemler (iki uç dahil) */
+  inactivePeriods?: { from: string; to: string }[];
 }
 export interface Visit { date: string; dayKey: number; plateNorm: string; markedAt: Date; markedBy: string; }
 export interface DayInfo { date: string; holiday: boolean; }
