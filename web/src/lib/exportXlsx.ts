@@ -19,10 +19,8 @@ export async function downloadXlsx(filename: string, sheets: Record<string, Shee
     ws.columns.forEach((c, i) => { c.width = Math.max(10, ...rows.map((r) => String(r[i] ?? '').length + 2)); });
   }
   const buf = await wb.xlsx.writeBuffer();
-  const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-  const a = document.createElement('a');
-  a.href = url; a.download = filename; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const { saveFile } = await import('./saveFile');
+  await saveFile(filename, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
 }
 
 /** .xlsx veya .csv dosyasının ilk sayfasını başlık satırına göre nesnelere çevirir */

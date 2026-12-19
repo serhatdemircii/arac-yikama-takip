@@ -8,6 +8,7 @@ import { PRESET_LABELS, rangePreset, type Preset } from '../lib/ranges';
 import { Icon } from '../Icon';
 import { Ring } from '../Ring';
 import { EMBED_BLOCKED, IS_EMBED } from '../lib/embed';
+import { isNative } from '../lib/native';
 
 type Tab = 'daily' | 'vehicles' | 'owners' | 'worst' | 'staff';
 const TABS: [Tab, string][] = [['daily', 'Günlük'], ['vehicles', 'Araçlar'], ['owners', 'Kişiler'], ['worst', 'Sık aksatanlar'], ['staff', 'Personel']];
@@ -80,7 +81,7 @@ export function Reports() {
       <div className="page-head"><div><h1>Raporlar</h1><div className="sub-title">{shortDate(range.from)} – {shortDate(range.to)}</div></div><span className="spacer" />
         <div className="row no-print">
           <button className="btn small" onClick={exportAll} disabled={!computed}><Icon name="download" size={16} /> Excel</button>
-          <button className="btn small" onClick={() => (IS_EMBED ? setError(EMBED_BLOCKED) : window.print())}>Yazdır / PDF</button>
+          {!isNative() && <button className="btn small" onClick={() => (IS_EMBED ? setError(EMBED_BLOCKED) : window.print())}>Yazdır / PDF</button>}
         </div>
       </div>
 

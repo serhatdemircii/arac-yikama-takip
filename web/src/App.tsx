@@ -30,6 +30,26 @@ function useNotificationClicks() {
   }, [navigate]);
 }
 
+/** Tablette (Android) bildirim planı, bildirime dokunma, geri tuşu ve arka planda kilit. */
+function DeviceBridge() {
+  const store = useStore();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (store.kind !== 'local' || !store.snapshot) return;
+    let stop = () => {};
+    let cancelled = false;
+    import('./lib/native').then(({ startDevice }) => startDevice({
+      snapshot: () => store.snapshot!(),
+      subscribe: (cb) => store.watchVehicles(() => cb()), // yerel katman her değişimde tüm izleyicileri uyarır
+      now: () => store.now(),
+      navigate,
+      lock: () => store.lock?.(),
+    })).then((s) => { if (cancelled) s(); else stop = s; }).catch((e) => console.error(e));
+    return () => { cancelled = true; stop(); };
+  }, [store, navigate]);
+  return null;
+}
+
 function Layout() {
   useNotificationClicks();
   const { user, signOut } = useAuth();
@@ -39,6 +59,7 @@ function Layout() {
   const initials = (user?.name ?? '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toLocaleUpperCase('tr-TR');
   return (
     <div className="app">
+      <DeviceBridge />
       <header className="topbar">
         <div className="brand"><span className="brand-mark"><Icon name="drop" size={18} /></span> Yıkama Takip</div>
         <span className="spacer" />
