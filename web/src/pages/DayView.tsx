@@ -1,0 +1,138 @@
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { expectedVehicles, formatPlate, isExpected, normalizePlate, summarizeDay } from '@ayt/shared';
+import type { Vehicle } from '@ayt/shared';
+import { useAuth } from '../auth/AuthProvider';
+import { useDay, useStore, useVehicles, useVisits } from '../data/StoreContext';
+import { Icon } from '../Icon';
+
+export function formatDateTr(date: string): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+export function DayView({ date, editable, isToday }: { date: string; editable: boolean; isToday: boolean }) {
+  const store = useStore();
+  const { user } = useAuth();
+  const vehicles = useVehicles();
+  const visits = useVisits(date);
+  const day = useDay(date);
+  const [q, setQ] = useState('');
+  const [tab, setTab] = useState<'missing' | 'arrived'>('missing');
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const expected = useMemo(() => (vehicles ? expectedVehicles(vehicles, day) : []), [vehicles, day]);
+  const arrivedSet = useMemo(() => new Set((visits ?? []).map((v) => v.plateNorm)), [visits]);
+  const summary = vehicles && visits ? summarizeDay(vehicles, day, visits) : null;
+
+  const qn = normalizePlate(q);
+  const suggestions = useMemo(() => {
+    if (qn.length < 2) return [];
+    const starts = expected.filter((v) => v.plateNorm.startsWith(qn));
+    const contains = expected.filter((v) => !v.plateNorm.startsWith(qn) && v.plateNorm.includes(qn));
+    return [...starts, ...contains].slice(0, 5);
+  }, [expected, qn]);
+
+  async function mark(v: Vehicle) {
+    if (!user) return;
+    if (arrivedSet.has(v.plateNorm)) {
+      setMsg({ kind: 'warn', text: `${v.plate} zaten işaretli.` });
+    } else {
+      await store.markArrived(date, v.plateNorm, user.uid);
+      setMsg({ kind: 'ok', text: `${v.plate} geldi olarak işaretlendi.` });
+    }
+    setQ('');
+    inputRef.current?.focus();
+  }
+
+  async function unmark(v: Vehicle) {
+    if (!user || !confirm(`${v.plate} için "geldi" işareti kaldırılsın mı?`)) return;
+    await store.unmarkArrived(date, v.plateNorm, user.uid);
+  }
+
+  function onKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const exact = expected.find((v) => v.plateNorm === qn) ?? (suggestions.length === 1 ? suggestions[0] : undefined);
+    if (exact) return void mark(exact);
+    const known = vehicles?.find((v) => v.plateNorm === qn);
+    if (known && !isExpected(known, date)) setMsg({ kind: 'warn', text: isToday ? 'Bu aracın bugün yıkama günü değil.' : 'Bu aracın bu tarihte yıkama günü değil.' });
+    else if (known && day.holiday) setMsg({ kind: 'warn', text: 'Bu gün tatil olarak işaretli.' });
+    else if (!known && qn.length >= 5) setMsg({ kind: 'warn', text: 'Bu plaka kayıtlı değil.' });
+  }
+
+  if (!summary) return <p className="muted center">Yükleniyor…</p>;
+  const pct = summary.expected ? Math.round((summary.arrived / summary.expected) * 100) : 0;
+  const missingList = expected.filter((v) => !arrivedSet.has(v.plateNorm));
+  const arrivedList = expected.filter((v) => arrivedSet.has(v.plateNorm));
+  const shown = tab === 'missing' ? missingList : arrivedList;
+
+  return (
+    <div>
+      <div className="muted" style={{ marginBottom: 6 }}>{formatDateTr(date)}</div>
+      {day.holiday ? (
+        <div className="notice" style={{ margin: '0 0 12px' }}>{isToday ? 'Bugün tatil olarak işaretli.' : 'Bu gün tatil olarak işaretli.'}</div>
+      ) : (
+        <div className="counter">
+          <div className="big" aria-hidden="true">
+            {summary.arrived}<small> / {summary.expected}</small>
+          </div>
+          <div className="sr-only">{`${summary.arrived} / ${summary.expected} geldi`}</div>
+          <div className="bar"><div style={{ width: `${pct}%` }} /></div>
+          <div className="stats">
+            <span className="g">{summary.arrived} geldi</span>
+            <span className="r">{summary.expected - summary.arrived} gelmedi</span>
+            <span className="muted">%{pct}</span>
+          </div>
+        </div>
+      )}
+
+      {editable && !day.holiday && (
+        <div className="plate-input">
+          <input ref={inputRef} aria-label="Plaka yazın" placeholder="Plaka yazın (ör. 34 ABC 123)" value={q}
+            autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}
+            onChange={(e) => { setQ(e.target.value); setMsg(null); }} onKeyDown={onKey} />
+          {suggestions.length > 0 && (
+            <div className="suggest" role="listbox">
+              {suggestions.map((v) => (
+                <button key={v.plateNorm} role="option" aria-selected={false} className={arrivedSet.has(v.plateNorm) ? 'done' : ''}
+                  onClick={() => mark(v)}>
+                  <span className="plate">{v.plate}</span>
+                  <span className="sub" style={{ margin: 0, flex: 1 }}>{v.ownerName}</span>
+                  {arrivedSet.has(v.plateNorm) ? <span className="pill green">geldi</span> : <span className="pill gray">işaretle</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {msg && <p className={msg.kind === 'ok' ? 'ok-notice' : 'notice'} style={{ margin: '10px 0' }} role="status">{msg.text}</p>}
+
+      {!day.holiday && (
+        <>
+          <div className="seg">
+            <button className={tab === 'missing' ? 'on' : ''} onClick={() => setTab('missing')}>Gelmeyenler ({missingList.length})</button>
+            <button className={tab === 'arrived' ? 'on' : ''} onClick={() => setTab('arrived')}>Gelenler ({arrivedList.length})</button>
+          </div>
+          <div className="list">
+            {shown.sort((a, b) => a.plateNorm.localeCompare(b.plateNorm)).map((v) => (
+              <div className="item" key={v.plateNorm}>
+                <span className="plate">{formatPlate(v.plateNorm)}</span>
+                <div className="main"><div className="sub" style={{ marginTop: 0 }}>{v.ownerName || '—'}</div></div>
+                {tab === 'missing' && v.ownerPhone && (
+                  <a className="btn small" href={`tel:${v.ownerPhone}`} aria-label={`${v.ownerName} ara`}><Icon name="phone" size={16} /></a>
+                )}
+                {editable && tab === 'missing' && <button className="btn small primary" onClick={() => mark(v)}>Geldi</button>}
+                {editable && tab === 'arrived' && (
+                  <button className="btn small" onClick={() => unmark(v)} aria-label="Geri al"><Icon name="undo" size={16} /></button>
+                )}
+              </div>
+            ))}
+            {shown.length === 0 && (
+              <div className="empty">{tab === 'missing' ? (summary.expected ? 'Tüm araçlar geldi 🎉' : 'Bu gün yıkama günü olan araç yok.') : 'Henüz gelen yok.'}</div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
