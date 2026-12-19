@@ -6,6 +6,7 @@ import type { AppUser } from '../data/store';
 import { PUSH_MESSAGES, pushSupport } from '../lib/push';
 import { Icon } from '../Icon';
 import { Modal } from '../Modal';
+import { useConfirm } from '../Confirm';
 import { formatDateTr } from './DayView';
 
 const ROLE_LABEL: Record<Role, string> = { admin: 'Yetkili', staff: 'Personel' };
@@ -20,6 +21,7 @@ export function Settings() {
   const [users, setUsers] = useState<AppUser[]>([]);
   const [adding, setAdding] = useState(false);
   const [toast, setToast] = useState('');
+  const ask = useConfirm();
   const [pushMsg, setPushMsg] = useState(() => PUSH_MESSAGES[pushSupport()]);
 
   useEffect(() => { if (settings) setTime(settings.notifyTime); }, [settings]);
@@ -29,6 +31,7 @@ export function Settings() {
   async function saveTime(e: FormEvent) {
     e.preventDefault();
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return setToast('Saat SS:DD biçiminde olmalı (ör. 18:00).');
+    if (time > '23:45') return setToast('Bildirim saati en geç 23:45 olabilir.');
     await store.saveSettings({ notifyTime: time });
     setToast('Bildirim saati kaydedildi.');
   }
@@ -121,7 +124,7 @@ export function Settings() {
       </div>
 
       {store.kind === 'demo' && 'reset' in store && (
-        <button className="btn danger block" onClick={() => { if (confirm('Demo verileri baştan oluşturulsun mu?')) (store as unknown as { reset(): void }).reset(); }}>
+        <button className="btn danger block" onClick={async () => { if (await ask('Demo verileri baştan oluşturulsun mu?')) (store as unknown as { reset(): void }).reset(); }}>
           Demo verilerini sıfırla
         </button>
       )}

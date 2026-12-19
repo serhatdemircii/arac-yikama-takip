@@ -4,6 +4,7 @@ import type { Vehicle } from '@ayt/shared';
 import { useAuth } from '../auth/AuthProvider';
 import { useDay, useStore, useVehicles, useVisits } from '../data/StoreContext';
 import { Icon } from '../Icon';
+import { useConfirm } from '../Confirm';
 
 export function formatDateTr(date: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -19,6 +20,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const [tab, setTab] = useState<'missing' | 'arrived'>('missing');
   const [msg, setMsg] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const ask = useConfirm();
 
   const expected = useMemo(() => (vehicles ? expectedVehicles(vehicles, day) : []), [vehicles, day]);
   const arrivedSet = useMemo(() => new Set((visits ?? []).map((v) => v.plateNorm)), [visits]);
@@ -34,19 +36,24 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
 
   async function mark(v: Vehicle) {
     if (!user) return;
-    if (arrivedSet.has(v.plateNorm)) {
-      setMsg({ kind: 'warn', text: `${v.plate} zaten işaretli.` });
-    } else {
-      await store.markArrived(date, v.plateNorm, user.uid);
-      setMsg({ kind: 'ok', text: `${v.plate} geldi olarak işaretlendi.` });
-    }
     setQ('');
     inputRef.current?.focus();
+    if (arrivedSet.has(v.plateNorm)) return setMsg({ kind: 'warn', text: `${v.plate} zaten işaretli.` });
+    setMsg({ kind: 'ok', text: `${v.plate} geldi olarak işaretlendi.` });
+    try {
+      await store.markArrived(date, v.plateNorm, user.uid);
+    } catch {
+      setMsg({ kind: 'warn', text: `${v.plate} kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.` });
+    }
   }
 
   async function unmark(v: Vehicle) {
-    if (!user || !confirm(`${v.plate} için "geldi" işareti kaldırılsın mı?`)) return;
-    await store.unmarkArrived(date, v.plateNorm, user.uid);
+    if (!user || !(await ask(`${v.plate} için "geldi" işareti kaldırılsın mı?`))) return;
+    try {
+      await store.unmarkArrived(date, v.plateNorm, user.uid);
+    } catch {
+      setMsg({ kind: 'warn', text: `${v.plate} için değişiklik kaydedilemedi.` });
+    }
   }
 
   function onKey(e: KeyboardEvent<HTMLInputElement>) {

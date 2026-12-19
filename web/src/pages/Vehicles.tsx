@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useStore, useVehicles } from '../data/StoreContext';
 import { Icon } from '../Icon';
 import { Modal } from '../Modal';
+import { useConfirm } from '../Confirm';
 import { VehicleForm } from './VehicleForm';
 import { ImportVehicles } from './ImportVehicles';
 
@@ -18,6 +19,7 @@ export function Vehicles() {
   const [showPassive, setShowPassive] = useState(false);
   const [editing, setEditing] = useState<Vehicle | 'new' | null>(null);
   const [importing, setImporting] = useState(false);
+  const ask = useConfirm();
 
   const list = useMemo(() => {
     if (!vehicles) return [];
@@ -68,7 +70,7 @@ export function Vehicles() {
             onSave={(v) => store.saveVehicle(v)} onClose={() => setEditing(null)} />
           {editing !== 'new' && (
             <button className="btn danger block" onClick={async () => {
-              if (confirm(`${editing.plate} pasife alınsın mı? Geçmiş kayıtları raporlarda kalır.`)) {
+              if (await ask(`${editing.plate} pasife alınsın mı? Geçmiş kayıtları raporlarda kalır.`)) {
                 await store.deactivateVehicle(editing.plateNorm, today); setEditing(null);
               }
             }}>Pasife al</button>

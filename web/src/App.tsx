@@ -1,4 +1,5 @@
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { RequireRole } from './auth/RequireRole';
 import { StoreProvider, useStore } from './data/StoreContext';
@@ -10,8 +11,23 @@ import { Reports } from './pages/Reports';
 import { Settings } from './pages/Settings';
 import { DayDetail } from './pages/DayDetail';
 import { Icon } from './Icon';
+import { ConfirmProvider } from './Confirm';
+
+function useNotificationClicks() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    if (!sw) return;
+    const on = (e: MessageEvent) => {
+      if (e.data?.type === 'open-url' && typeof e.data.path === 'string' && e.data.path.startsWith('/')) navigate(e.data.path);
+    };
+    sw.addEventListener('message', on);
+    return () => sw.removeEventListener('message', on);
+  }, [navigate]);
+}
 
 function Layout() {
+  useNotificationClicks();
   const { user, signOut } = useAuth();
   const store = useStore();
   const admin = user?.role === 'admin';
@@ -40,6 +56,7 @@ export function App({ store }: { store: DataStore }) {
   return (
     <StoreProvider store={store}>
       <AuthProvider>
+        <ConfirmProvider>
         <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
           <Routes>
             <Route path="/giris" element={<Login />} />
@@ -53,6 +70,7 @@ export function App({ store }: { store: DataStore }) {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
+        </ConfirmProvider>
       </AuthProvider>
     </StoreProvider>
   );

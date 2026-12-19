@@ -55,3 +55,14 @@ describe('Bugün ekranı', () => {
     expect(await screen.findByText('Bugün tatil olarak işaretli.')).toBeInTheDocument();
   });
 });
+
+describe('Bugün ekranı hatalar', () => {
+  it('işaretleme başarısız olursa kullanıcıya söyler', async () => {
+    const store = await renderWithStore(<Today />);
+    store.markArrived = async () => { throw new Error('denied'); };
+    const vs = firstValue<Vehicle[]>((cb) => store.watchVehicles(cb));
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Plaka yazın'), `${vs[90].plateNorm}{Enter}`);
+    expect(await screen.findByText(/kaydedilemedi/)).toBeInTheDocument();
+  });
+});

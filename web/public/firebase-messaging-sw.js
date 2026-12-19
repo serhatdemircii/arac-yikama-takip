@@ -6,7 +6,9 @@ self.addEventListener('notificationclick', (event) => {
   const base = self.registration.scope.replace(/fcm\/$/, '');
   const url = new URL(path.replace(/^\//, ''), base).href;
   event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    for (const c of list) if ('focus' in c) { c.navigate(url); return c.focus(); }
+    // Bu çalışan /fcm/ kapsamında olduğu için açık pencereyi yönetmez; pencereye mesajla adres gönderilir
+    const win = list.find((c) => c.url.startsWith(base) && 'focus' in c);
+    if (win) { win.postMessage({ type: 'open-url', path }); return win.focus(); }
     return clients.openWindow(url);
   }));
 });
