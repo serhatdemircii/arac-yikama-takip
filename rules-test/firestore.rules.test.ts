@@ -1,0 +1,86 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { istanbulDate, dayKeyOf, addDays } from '../shared/src/schedule';
+
+let env: RulesTestEnvironment;
+const today = istanbulDate(new Date());
+const yesterday = addDays(today, -1);
+
+beforeAll(async () => {
+  const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080').split(':');
+  env = await initializeTestEnvironment({
+    projectId: 'demo-ayt',
+    firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), host, port: Number(port) },
+  });
+});
+afterAll(() => env.cleanup());
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'users/staff1'), { name: 'Personel', role: 'staff', fcmTokens: [] });
+    await setDoc(doc(db, 'users/admin1'), { name: 'Yetkili', role: 'admin', fcmTokens: [] });
+    await setDoc(doc(db, 'vehicles/34ABC123'), { plateNorm: '34ABC123' });
+  });
+});
+
+const staff = () => env.authenticatedContext('staff1').firestore();
+const admin = () => env.authenticatedContext('admin1').firestore();
+const visitData = (date: string, by: string) =>
+  ({ date, dayKey: dayKeyOf(date), plateNorm: '34ABC123', markedAt: serverTimestamp(), markedBy: by });
+
+describe('firestore kuralları', () => {
+  it('misafir araçları okuyamaz', async () => {
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'vehicles/34ABC123')));
+  });
+  it('personel araçları okur', async () => {
+    await assertSucceeds(getDoc(doc(staff(), 'vehicles/34ABC123')));
+  });
+  it('personel bugünkü ziyareti yazar ve siler', async () => {
+    const ref = doc(staff(), `visits/${today}_34ABC123`);
+    await assertSucceeds(setDoc(ref, visitData(today, 'staff1')));
+    await assertSucceeds(deleteDoc(ref));
+  });
+  it('personel başkası adına ziyaret yazamaz', async () => {
+    await assertFails(setDoc(doc(staff(), `visits/${today}_34ABC123`), visitData(today, 'admin1')));
+  });
+  it('personel ziyaret kimliğini veriden farklı yazamaz', async () => {
+    await assertFails(setDoc(doc(staff(), `visits/${today}_06A1234`), visitData(today, 'staff1')));
+  });
+  it('personel dünkü ziyareti yazamaz', async () => {
+    await assertFails(setDoc(doc(staff(), `visits/${yesterday}_34ABC123`), visitData(yesterday, 'staff1')));
+  });
+  it('yetkili dünkü ziyareti yazar', async () => {
+    await assertSucceeds(setDoc(doc(admin(), `visits/${yesterday}_34ABC123`), visitData(yesterday, 'admin1')));
+  });
+  it('personel araç ekleyemez, yetkili ekler', async () => {
+    await assertFails(setDoc(doc(staff(), 'vehicles/06A1234'), { plateNorm: '06A1234' }));
+    await assertSucceeds(setDoc(doc(admin(), 'vehicles/06A1234'), { plateNorm: '06A1234' }));
+  });
+  it('personel başkasının kullanıcı belgesini okuyamaz, kendininkini okur', async () => {
+    await assertFails(getDoc(doc(staff(), 'users/admin1')));
+    await assertSucceeds(getDoc(doc(staff(), 'users/staff1')));
+  });
+  it('personel kendi rolünü değiştiremez ama jetonunu ekler', async () => {
+    await assertFails(updateDoc(doc(staff(), 'users/staff1'), { role: 'admin' }));
+    await assertSucceeds(updateDoc(doc(staff(), 'users/staff1'), { fcmTokens: ['t1'] }));
+  });
+  it('yetkili gün özetini/bildirim zamanını yazamaz, tatili yazar', async () => {
+    await assertFails(setDoc(doc(admin(), `days/${today}`), { holiday: true, notifiedAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(doc(admin(), `days/${today}`), { holiday: true }));
+    await assertFails(setDoc(doc(staff(), `days/${yesterday}`), { holiday: true }));
+  });
+  it('denetim kaydı: herkes kendi adına ekler, yalnız yetkili okur', async () => {
+    await assertSucceeds(addDoc(collection(staff(), 'audit'), { by: 'staff1', at: serverTimestamp(), action: 'visit_add', date: today, plateNorm: '34ABC123' }));
+    await assertFails(addDoc(collection(staff(), 'audit'), { by: 'admin1', at: serverTimestamp(), action: 'visit_add', date: today, plateNorm: '34ABC123' }));
+    await assertFails(getDoc(doc(staff(), 'audit/x')));
+    await assertSucceeds(getDoc(doc(admin(), 'audit/x')));
+  });
+  it('ayarları herkes okur, yalnız yetkili yazar', async () => {
+    await assertSucceeds(getDoc(doc(staff(), 'settings/app')));
+    await assertFails(setDoc(doc(staff(), 'settings/app'), { notifyTime: '17:00' }));
+    await assertSucceeds(setDoc(doc(admin(), 'settings/app'), { notifyTime: '17:00' }));
+  });
+});

@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isAdmin() { return signedIn() && me().role == 'admin'; }
+
+    // İstanbul (UTC+3, yaz saati yok) bugünün yyyymmdd anahtarı
+    function todayKey() {
+      let t = request.time + duration.value(3, 'h');
+      return t.year() * 10000 + t.month() * 100 + t.day();
+    }
+
+    match /vehicles/{plate} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /visits/{id} {
+      allow read: if signedIn();
+      function validVisit(d) {
+        return id == d.date + '_' + d.plateNorm
+          && d.markedBy == request.auth.uid
+          && d.markedAt == request.time
+          && d.dayKey is int;
+      }
+      allow create, update: if signedIn() && validVisit(request.resource.data)
+        && (isAdmin() || request.resource.data.dayKey == todayKey());
+      allow delete: if isAdmin() || (signedIn() && resource.data.dayKey == todayKey());
+    }
+
+    match /days/{date} {
+      allow read: if signedIn();
+      // istemci yalnız tatil alanını yazar; özet ve bildirim zamanı yalnız sunucuda
+      allow create: if isAdmin() && request.resource.data.keys().hasOnly(['holiday']);
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['holiday']);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens']);
+      allow write: if isAdmin();
+    }
+
+    match /settings/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /audit/{id} {
+      allow read: if isAdmin();
+      allow create: if signedIn() && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+    }
+  }
+}
