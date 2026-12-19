@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { expectedVehicles, formatPlate, isExpected, normalizePlate, summarizeDay } from '@ayt/shared';
 import type { Vehicle } from '@ayt/shared';
 import { useAuth } from '../auth/AuthProvider';
-import { useDay, useStore, useVehicles, useVisits, useWashers } from '../data/StoreContext';
+import { useDay, useLocal, useStore, useVehicles, useVisits, useWashers } from '../data/StoreContext';
 import type { WasherRef } from '../data/store';
 import { washerOf } from '@ayt/shared';
 import { Icon } from '../Icon';
@@ -10,6 +10,7 @@ import { Ring } from '../Ring';
 import { useConfirm } from '../Confirm';
 import { CameraButton } from '../CameraButton';
 import { ScanSheet } from './ScanSheet';
+import { WasherPicker } from './WasherPicker';
 
 export function formatDateTr(date: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -30,6 +31,11 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const visitBy = useMemo(() => new Map((visits ?? []).map((v) => [v.plateNorm, v])), [visits]);
   const admin = user?.role === 'admin';
   const [photo, setPhoto] = useState<File | null>(null);
+  const local = useLocal();
+  // tablette yıkayan, seçili kişidir; diğer sürümlerde giriş yapan kişi
+  const currentWasher: WasherRef | null = local
+    ? (() => { const w = washers.find((x) => x.uid === local.currentWasher && x.active); return w ? { uid: w.uid, name: w.name } : null; })()
+    : user ? { uid: user.uid, name: user.name } : null;
 
   const expected = useMemo(() => (vehicles ? expectedVehicles(vehicles, day) : []), [vehicles, day]);
   const arrivedSet = useMemo(() => new Set((visits ?? []).map((v) => v.plateNorm)), [visits]);
@@ -48,9 +54,10 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
     setQ('');
     inputRef.current?.focus();
     if (arrivedSet.has(v.plateNorm)) return setMsg({ kind: 'warn', text: `${v.plate} zaten işaretli.` });
+    if (!currentWasher) return setMsg({ kind: 'warn', text: 'Önce yıkayanı seçin.' });
     setMsg({ kind: 'ok', text: `${v.plate} yıkandı olarak işaretlendi.` });
     try {
-      await store.markArrived(date, v.plateNorm, user.uid, { uid: user.uid, name: user.name });
+      await store.markArrived(date, v.plateNorm, user.uid, currentWasher);
     } catch {
       setMsg({ kind: 'warn', text: `${v.plate} kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.` });
     }
@@ -106,6 +113,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
         </div>
       )}
 
+      {editable && !day.holiday && <WasherPicker />}
       {editable && !day.holiday && (
         <div className="plate-input">
           <span className="kb"><Icon name="keyboard" size={20} /></span>

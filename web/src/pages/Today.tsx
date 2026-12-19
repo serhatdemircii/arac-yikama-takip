@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { istanbulDate } from '@ayt/shared';
-import { useStore } from '../data/StoreContext';
+import { useLocal, useStore, useVehicles } from '../data/StoreContext';
 import { DayView } from './DayView';
 
 export function Today() {
@@ -13,5 +13,20 @@ export function Today() {
     document.addEventListener('visibilitychange', tick);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); };
   }, [store]);
-  return <DayView key={date} date={date} editable isToday />;
+  return <><BackupReminder /><DayView key={date} date={date} editable isToday /></>;
+}
+
+/** Tablet: veriler yalnız bu cihazda olduğu için haftalık yedek hatırlatması. */
+function BackupReminder() {
+  const store = useStore();
+  const local = useLocal();
+  const vehicles = useVehicles();
+  if (!local || !vehicles?.length) return null;
+  const days = local.lastBackupAt ? Math.floor((store.now().getTime() - new Date(local.lastBackupAt).getTime()) / 86_400_000) : null;
+  if (days !== null && days < 7) return null;
+  return (
+    <p className="notice" role="status">
+      {days === null ? 'Henüz yedek alınmadı.' : `Son yedek ${days} gün önce alındı.`} Veriler yalnız bu cihazda; yönetici Ayarlar → Yedek al ile yedek almalı.
+    </p>
+  );
 }

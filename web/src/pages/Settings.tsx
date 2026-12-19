@@ -8,6 +8,7 @@ import { Icon } from '../Icon';
 import { Modal } from '../Modal';
 import { useConfirm } from '../Confirm';
 import { formatDateTr } from './DayView';
+import { LocalSettings } from './LocalSettings';
 
 const ROLE_LABEL: Record<Role, string> = { admin: 'Yetkili', staff: 'Personel' };
 
@@ -23,10 +24,10 @@ export function Settings() {
   const [toast, setToast] = useState('');
   const [notice, setNotice] = useState('');
   const ask = useConfirm();
-  const [pushMsg, setPushMsg] = useState(() => PUSH_MESSAGES[pushSupport()]);
+  const [pushMsg, setPushMsg] = useState(() => (store.kind === 'local' ? '' : PUSH_MESSAGES[pushSupport()]));
 
   useEffect(() => { if (settings) setTime(settings.notifyTime); }, [settings]);
-  useEffect(() => { store.listHolidays().then(setHolidays); store.listUsers().then(setUsers); }, [store]);
+  useEffect(() => { store.listHolidays().then(setHolidays); if (store.kind !== 'local') store.listUsers().then(setUsers); }, [store]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 4000); return () => clearTimeout(t); }, [toast]);
 
   async function saveTime(e: FormEvent) {
@@ -78,9 +79,15 @@ export function Settings() {
           </label>
           <button className="btn">Saati kaydet</button>
         </form>
-        <p className="muted">Bu saatte, o gün yıkanmayan araç sayısı yetkililerin telefonuna bildirim olarak gider.</p>
-        <p className="muted">{pushMsg}</p>
-        <button className="btn primary" onClick={enablePush}>Bu cihazda bildirimleri aç</button>
+        {store.kind === 'local' ? (
+          <p className="muted">Bu saatte, o gün yıkanmayan araç sayısı bu cihazda bildirim olarak çıkar.</p>
+        ) : (
+          <>
+            <p className="muted">Bu saatte, o gün yıkanmayan araç sayısı yetkililerin telefonuna bildirim olarak gider.</p>
+            <p className="muted">{pushMsg}</p>
+            <button className="btn primary" onClick={enablePush}>Bu cihazda bildirimleri aç</button>
+          </>
+        )}
         {store.simulateEndOfDay && (
           <button className="btn block" onClick={simulate}>Gün sonu bildirimini şimdi dene</button>
         )}
@@ -106,6 +113,7 @@ export function Settings() {
         </div>
       </div>
 
+      {store.kind === 'local' ? <LocalSettings onToast={setToast} /> : (
       <div className="card">
         <div className="row"><h2 style={{ margin: 0 }}>Personel ve kullanıcılar</h2><span className="spacer" />
           <button className="btn small primary" onClick={() => setAdding(true)}>Kullanıcı ekle</button>
@@ -123,6 +131,7 @@ export function Settings() {
           ))}
         </div>
       </div>
+      )}
 
       {store.kind === 'demo' && 'reset' in store && (
         <button className="btn danger block" onClick={async () => { if (await ask('Demo verileri baştan oluşturulsun mu?')) (store as unknown as { reset(): void }).reset(); }}>

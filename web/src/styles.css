@@ -200,3 +200,4 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .card, .list, .hero { box-shadow: none; border: 1px solid #ccc; }
   :root { --bg: #fff; }
 }
+.washer-picker { display: block; margin: 0 0 12px; font-weight: 600; }

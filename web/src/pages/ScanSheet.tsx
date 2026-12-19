@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { extractPlates, formatPlate, isExpected, matchPlate, normalizePlate } from '@ayt/shared';
 import type { Vehicle } from '@ayt/shared';
-import { useStore, useWashers } from '../data/StoreContext';
+import { useLocal, useStore, useWashers } from '../data/StoreContext';
 import { useAuth } from '../auth/AuthProvider';
 import type { WasherRef } from '../data/store';
 import { downscale } from '../lib/image';
@@ -38,8 +38,12 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
   const [error, setError] = useState('');
   const { user } = useAuth();
   const washers = useWashers().filter((w) => w.active);
-  const [washerUid, setWasherUid] = useState(user?.uid ?? '');
-  const washer: WasherRef = washers.find((w) => w.uid === washerUid) ?? { uid: user?.uid ?? '', name: user?.name ?? '' };
+  const local = useLocal();
+  // tablette varsayılan yıkayan seçili kişidir ve kartta değiştirilince hatırlanır
+  const [washerUid, setWasherUidState] = useState(local ? local.currentWasher ?? '' : user?.uid ?? '');
+  const setWasherUid = (uid: string) => { setWasherUidState(uid); if (local) store.setCurrentWasher!(uid || null); };
+  const found = washers.find((w) => w.uid === washerUid);
+  const washer: WasherRef | null = found ?? (local ? null : { uid: user?.uid ?? '', name: user?.name ?? '' });
   const preview = useMemo(() => (typeof URL.createObjectURL === 'function' ? URL.createObjectURL(photo) : ''), [photo]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
@@ -63,6 +67,7 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
 
   async function mark(v: Vehicle) {
     setBusy(true);
+    if (!washer) { setBusy(false); return setError('Önce yıkayanı seçin.'); }
     try { await onMark(v, { uid: washer.uid, name: washer.name }); onClose(); }
     catch { setError(`${v.plate} kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.`); }
     finally { setBusy(false); }
@@ -113,9 +118,10 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
           </>
         )}
 
-        {state.kind !== 'reading' && washers.length > 1 && (
+        {state.kind !== 'reading' && (washers.length > 1 || (local && !washer)) && (
           <label className="scan-type">Yıkayan
-            <select value={washer.uid} onChange={(e) => setWasherUid(e.target.value)}>
+            <select value={washer?.uid ?? ''} onChange={(e) => setWasherUid(e.target.value)}>
+              {!washer && <option value="">Seçin…</option>}
               {washers.map((w) => <option key={w.uid} value={w.uid}>{w.name}</option>)}
             </select>
           </label>

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { DayInfo, Vehicle, Visit, Washer } from '@ayt/shared';
-import type { DataStore, Settings } from './store';
+import type { DataStore, LocalState, Settings } from './store';
 
 const Ctx = createContext<DataStore | null>(null);
 
@@ -40,4 +40,9 @@ export function useSettings(): Settings | null {
 export function useWashers(): Washer[] {
   const s = useStore();
   return useWatch<Washer[]>((cb) => s.watchWashers(cb), [], [s]);
+}
+/** Yalnız tablet (yerel) sürümde: seçili yıkayan ve son yedek tarihi. Diğer sürümlerde null. */
+export function useLocal(): LocalState | null {
+  const s = useStore();
+  return useWatch<LocalState | null>((cb) => (s.watchLocal ? s.watchLocal(cb) : () => {}), null, [s]);
 }

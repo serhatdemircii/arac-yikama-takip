@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, MemoryRouter, Navigate, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { IS_EMBED } from './lib/embed';
@@ -14,6 +14,8 @@ import { Settings } from './pages/Settings';
 import { DayDetail } from './pages/DayDetail';
 import { Icon } from './Icon';
 import { ConfirmProvider, useConfirm } from './Confirm';
+import { Setup } from './pages/Setup';
+import { PinSheet } from './pages/PinSheet';
 
 function useNotificationClicks() {
   const navigate = useNavigate();
@@ -41,8 +43,10 @@ function Layout() {
         <div className="brand"><span className="brand-mark"><Icon name="drop" size={18} /></span> Yıkama Takip</div>
         <span className="spacer" />
         {store.kind === 'demo' && <span className="badge">DEMO</span>}
-        <button className="avatar" title={user?.name} aria-label={`${user?.name} — çıkış`}
-          onClick={async () => { if (await ask(`${user?.name} olarak giriş yaptınız. Çıkış yapılsın mı?`)) signOut(); }}>{initials}</button>
+        {store.kind === 'local' ? <AdminLock admin={admin} /> : (
+          <button className="avatar" title={user?.name} aria-label={`${user?.name} — çıkış`}
+            onClick={async () => { if (await ask(`${user?.name} olarak giriş yaptınız. Çıkış yapılsın mı?`)) signOut(); }}>{initials}</button>
+        )}
       </header>
       <main className="content"><Outlet /></main>
       <nav className="tabs">
@@ -53,6 +57,33 @@ function Layout() {
       </nav>
     </div>
   );
+}
+
+/** Tablet: yönetici kilidi. Uygulama arka plana gidince kendiliğinden kilitlenir. */
+function AdminLock({ admin }: { admin: boolean }) {
+  const store = useStore();
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden') store.lock?.(); };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [store]);
+  return (
+    <>
+      {admin
+        ? <button className="btn small" onClick={() => store.lock?.()}><Icon name="lock" size={16} /> Kilitle</button>
+        : <button className="btn small" aria-label="Yönetici girişi" onClick={() => setAsking(true)}><Icon name="lock" size={16} /> Yönetici</button>}
+      {asking && <PinSheet onClose={() => setAsking(false)} />}
+    </>
+  );
+}
+
+/** Tablet ilk açılışta PIN belirlenmeden uygulamaya girilmez. */
+function LocalGate({ children }: { children: ReactNode }) {
+  const store = useStore();
+  useAuth(); // PIN belirlenince yeniden çizilsin
+  if (store.kind === 'local' && !store.hasPin?.()) return <Setup />;
+  return <>{children}</>;
 }
 
 function Router({ children }: { children: ReactNode }) {
@@ -68,7 +99,7 @@ export function App({ store }: { store: DataStore }) {
         <Router>
           <Routes>
             <Route path="/giris" element={<Login />} />
-            <Route element={<RequireRole><Layout /></RequireRole>}>
+            <Route element={<RequireRole><LocalGate><Layout /></LocalGate></RequireRole>}>
               <Route index element={<Today />} />
               <Route path="araclar" element={<Vehicles />} />
               <Route path="gun/:date" element={<DayDetail />} />

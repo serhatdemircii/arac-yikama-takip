@@ -5,3 +5,8 @@ import { localStoragePersist, type Persist } from '../data/localStore';
 export async function devicePersist(): Promise<Persist> {
   return localStoragePersist();
 }
+
+/** Tablette dosyayı paylaş menüsüyle gönderir; tarayıcıda false döner (çağıran indirir). */
+export async function shareFile(_name: string, _blob: Blob): Promise<boolean> {
+  return false;
+}
