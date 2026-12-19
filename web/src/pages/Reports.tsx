@@ -25,11 +25,14 @@ export function Reports() {
   const [range, setRange] = useState(() => rangePreset('thisMonth', today));
   const [data, setData] = useState<{ visits: Visit[]; days: DayInfo[] } | null>(null);
   const [tab, setTab] = useState<Tab>('daily');
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let live = true;
     setData(null);
-    store.loadRange(range.from, range.to).then((d) => { if (live) setData(d); });
+    store.loadRange(range.from, range.to)
+      .then((d) => { if (live) setData(d); })
+      .catch(() => { if (live) setData({ visits: [], days: [] }); setError('Rapor verisi yüklenemedi. Bağlantınızı kontrol edin.'); });
     return () => { live = false; };
   }, [store, range.from, range.to]);
 
@@ -49,6 +52,9 @@ export function Reports() {
   }, [vehicles, data, range, today]);
 
   function choose(p: Preset) { setPreset(p); setRange(rangePreset(p, today)); }
+  const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+  function setFrom(v: string) { if (isDate(v) && v <= range.to) { setPreset('custom'); setRange({ ...range, from: v }); } }
+  function setTo(v: string) { if (isDate(v) && v >= range.from) { setPreset('custom'); setRange({ ...range, to: v }); } }
 
   async function exportAll() {
     if (!computed) return;
@@ -78,13 +84,14 @@ export function Reports() {
       </div>
       <div className="row no-print">
         <label style={{ flex: 1, margin: 0 }}>Başlangıç
-          <input type="date" value={range.from} max={range.to} onChange={(e) => { setPreset('custom'); setRange({ ...range, from: e.target.value }); }} />
+          <input type="date" value={range.from} max={range.to} onChange={(e) => setFrom(e.target.value)} />
         </label>
         <label style={{ flex: 1, margin: 0 }}>Bitiş
-          <input type="date" value={range.to} min={range.from} onChange={(e) => { setPreset('custom'); setRange({ ...range, to: e.target.value }); }} />
+          <input type="date" value={range.to} min={range.from} onChange={(e) => setTo(e.target.value)} />
         </label>
       </div>
       <p className="muted">{shortDate(range.from)} – {shortDate(range.to)}</p>
+      {error && <p className="error">{error}</p>}
 
       {!computed ? <p className="muted center">Yükleniyor…</p> : (
         <>

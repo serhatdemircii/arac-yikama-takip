@@ -28,3 +28,11 @@ describe('Raporlar', () => {
     expect(screen.getByRole('columnheader', { name: 'Kişi' })).toBeInTheDocument();
   });
 });
+
+it('tarih alanı temizlenince uygulama çökmez', async () => {
+  await renderWithStore(<Reports />, 'yetkili');
+  const user = userEvent.setup();
+  const from = await screen.findByLabelText('Başlangıç');
+  await user.clear(from);
+  expect(screen.getByText('Toplam gelme oranı')).toBeInTheDocument();
+});
