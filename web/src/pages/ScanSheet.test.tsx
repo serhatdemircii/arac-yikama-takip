@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Vehicle } from '@ayt/shared';
 import { Today } from './Today';
@@ -60,6 +60,20 @@ describe('Kamerayla plaka okuma', () => {
     await user.type(screen.getByLabelText('Plakayı yazın'), vs[90].plateNorm);
     await user.click(screen.getByRole('button', { name: 'Geldi olarak işaretle' }));
     expect(await screen.findByText('71 / 100 geldi')).toBeInTheDocument();
+  });
+});
+
+describe('Okuma takılırsa', () => {
+  it('süre dolunca okunamadı der; yazarak devam edilebilir', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const store = await renderWithStore(<Today />);
+      store.readPlate = () => new Promise<string>(() => {});
+      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).upload(await screen.findByLabelText('Plakayı çek'), new File(['x'], 'f.jpg', { type: 'image/jpeg' }));
+      await act(async () => { vi.advanceTimersByTime(31_000); });
+      expect(await screen.findByText('Plaka okunamadı. Tekrar çekin ya da plakayı yazın.')).toBeInTheDocument();
+      expect(screen.getByLabelText('Plakayı yazın')).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
   });
 });
 

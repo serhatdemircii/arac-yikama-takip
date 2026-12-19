@@ -30,12 +30,13 @@ service cloud.firestore {
           && validWasher(d);
       }
       function validWasher(d) {
+        // kendi adına işaretlemek her zaman serbest (yıkayan listesine eklenmemiş eski kullanıcılar için)
         return !('washedBy' in d) || (d.washedBy is string && d.washedByName is string
-          && exists(/databases/$(database)/documents/washers/$(d.washedBy)));
+          && (d.washedBy == request.auth.uid || exists(/databases/$(database)/documents/washers/$(d.washedBy))));
       }
       allow create, update: if member() && validVisit(request.resource.data)
         && (isAdmin() || request.resource.data.dayKey == todayKey());
-      // yetkili yalnızca yıkayanı düzeltebilir
+      // geçmiş günlerde yetkili yalnızca yıkayanı düzeltebilir (bugünkü kayıtta yıkayan onay kartından değişebilir)
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['washedBy', 'washedByName'])
         && validWasher(request.resource.data);

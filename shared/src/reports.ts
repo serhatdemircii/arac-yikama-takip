@@ -70,6 +70,7 @@ export function washerReport(visits: Visit[], washers: Washer[], days: string[])
   for (const v of visits) {
     if (!inRange.has(v.date)) continue;
     const uid = washerOf(v);
+    if (v.washedBy && v.washedByName && !names.has(uid)) names.set(uid, v.washedByName);
     const byDay = perPerson.get(uid) ?? new Map<string, number>();
     byDay.set(v.date, (byDay.get(v.date) ?? 0) + 1);
     perPerson.set(uid, byDay);

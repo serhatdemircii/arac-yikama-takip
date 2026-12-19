@@ -44,3 +44,10 @@ describe('gerçek okuma hataları', () => {
     expect(matchPlate(extractPlates('834 ABC 123'), [A], [A]).vehicle).toBe(A);
   });
 });
+
+describe('TR şeridi plakaya yapışık', () => {
+  it('başta bitişik TR atılır', () => {
+    expect(extractPlates('TR34ABC123')).toContain('34ABC123');
+    expect(matchPlate(extractPlates('TR 06A1234'), [A, B], [A, B]).vehicle).toBe(B);
+  });
+});

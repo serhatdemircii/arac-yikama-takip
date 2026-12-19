@@ -16,6 +16,16 @@ interface Props {
 
 type State = { kind: 'reading' } | { kind: 'done'; plate: string | null; vehicle: Vehicle | null; near: Vehicle[] } | { kind: 'failed' };
 
+/** Okuma bu süreden uzun sürerse "okunamadı" gösterilir; personel yazarak devam eder. */
+export const READ_TIMEOUT_MS = 30_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('zaman aşımı')), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
+
 async function prepare(f: File): Promise<Blob> {
   return typeof createImageBitmap === 'function' ? downscale(f).catch(() => f) : f;
 }
@@ -37,7 +47,7 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
     let live = true;
     (async () => {
       try {
-        const text = await store.readPlate(await prepare(photo));
+        const text = await withTimeout(prepare(photo).then((img) => store.readPlate(img)), READ_TIMEOUT_MS);
         const m = matchPlate(extractPlates(text), expected, vehicles);
         if (live) setState(m.plate ? { kind: 'done', ...m } : { kind: 'failed' });
       } catch {

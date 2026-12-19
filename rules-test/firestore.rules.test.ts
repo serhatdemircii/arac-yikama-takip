@@ -105,6 +105,13 @@ describe('firestore kuralları', () => {
   it('personel başka bir kayıtlı yıkayan adına işaretleyebilir (ortak telefon)', async () => {
     await assertSucceeds(setDoc(doc(staff(), `visits/${today}_34ABC123`), { ...visitData(today, 'staff1'), washedBy: 'staff2', washedByName: 'Personel 2' }));
   });
+  it('yıkayan listesine eklenmemiş eski kullanıcı kendi adına işaretleyebilir', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users/eski'), { name: 'Eski Personel', role: 'staff', fcmTokens: [] });
+    });
+    const eski = env.authenticatedContext('eski').firestore();
+    await assertSucceeds(setDoc(doc(eski, `visits/${today}_34ABC123`), { ...visitData(today, 'eski'), washedBy: 'eski', washedByName: 'Eski Personel' }));
+  });
   it('kayıtlı olmayan yıkayan reddedilir', async () => {
     await assertFails(setDoc(doc(staff(), `visits/${today}_34ABC123`), { ...visitData(today, 'staff1'), washedBy: 'yok', washedByName: 'Yok' }));
   });

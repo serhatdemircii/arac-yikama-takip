@@ -33,7 +33,7 @@ function repairs(raw: string, cuts?: number[]): string[] {
 interface Candidate { raw: string; fixes: string[] }
 
 function candidates(text: string): Candidate[] {
-  const tokens = text.split(/\s+/).map(normalizePlate).filter((t) => t && t !== 'TR');
+  const tokens = text.split(/\s+/).map(normalizePlate).map((t) => t.replace(/^TR(?=\d)/, '')).filter((t) => t && t !== 'TR');
   const found: Candidate[] = [];
   const seen = new Set<string>();
   const consider = (parts: string[]) => {

@@ -21,7 +21,9 @@ export default defineConfig({
           { src: 'icons/icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { navigateFallbackDenylist: [/^\/__/], maximumFileSizeToCacheInBytes: 4_000_000 },
+      workbox: { navigateFallbackDenylist: [/^\/__/], maximumFileSizeToCacheInBytes: 4_000_000,
+        // demo plaka okuyucu dosyaları gerçek uygulamada kullanılmaz; telefonlara indirilmez
+        globIgnores: ['ocr/**'] },
     }),
   ],
   test: { name: 'web', environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'], setupFiles: ['src/test-setup.ts'] },

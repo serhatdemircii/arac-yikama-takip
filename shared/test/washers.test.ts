@@ -33,4 +33,8 @@ describe('washerReport', () => {
     const x = washerReport([visit('2026-12-21', 'A', 'eski-uid')], washers, days);
     expect(x[0]).toMatchObject({ uid: 'eski-uid', name: 'Bilinmeyen', washed: 1 });
   });
+  it('yıkayan listesinde olmayan kişi kayıttaki adıyla gösterilir', () => {
+    const r2 = washerReport([{ ...visit('2026-12-21', 'A', 'eski', 'eski'), washedByName: 'Eski Personel' }], [], days);
+    expect(r2[0]).toMatchObject({ uid: 'eski', name: 'Eski Personel', washed: 1 });
+  });
 });
