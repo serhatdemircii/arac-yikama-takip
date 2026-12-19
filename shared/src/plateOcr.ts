@@ -36,17 +36,25 @@ function candidates(text: string): Candidate[] {
   const tokens = text.split(/\s+/).map(normalizePlate).filter((t) => t && t !== 'TR');
   const found: Candidate[] = [];
   const seen = new Set<string>();
+  const consider = (parts: string[]) => {
+    const raw = parts.join('');
+    if (raw.length < 5 || raw.length > 9 || seen.has(raw)) return;
+    const n = parts.length;
+    const cuts: number[] = [];
+    let pos = 0;
+    for (const p of parts.slice(0, -1)) { pos += p.length; cuts.push(pos); }
+    const valid = isValidPlate(raw) && (n === 1 || repairs(raw, cuts).includes(raw));
+    const fixes = repairs(raw, n === 1 ? undefined : cuts);
+    if (valid || fixes.length) { seen.add(raw); found.push({ raw, fixes: valid ? [raw, ...fixes.filter((f) => f !== raw)] : fixes }); }
+  };
   for (let i = 0; i < tokens.length; i++) {
     for (let n = 1; n <= 3 && i + n <= tokens.length; n++) {
       const parts = tokens.slice(i, i + n);
-      const raw = parts.join('');
-      if (raw.length < 5 || raw.length > 9 || seen.has(raw)) continue;
-      const cuts: number[] = [];
-      let pos = 0;
-      for (const p of parts.slice(0, -1)) { pos += p.length; cuts.push(pos); }
-      const valid = isValidPlate(raw) && (n === 1 || repairs(raw, cuts).includes(raw));
-      const fixes = repairs(raw, n === 1 ? undefined : cuts);
-      if (valid || fixes.length) { seen.add(raw); found.push({ raw, fixes: valid ? [raw, ...fixes.filter((f) => f !== raw)] : fixes }); }
+      consider(parts);
+      // plaka kenarı / TR şeridi baştaki ilk karaktere fazladan harf ya da rakam ekleyebilir
+      const first = parts[0];
+      if (n > 1 && first.length >= 3 && first.length <= 4) consider([first.slice(-2), ...parts.slice(1)]);
+      if (n === 1 && first.length >= 6) consider([first.slice(1)]);
     }
   }
   // olduğu gibi geçerli olanlar önce

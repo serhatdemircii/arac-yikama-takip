@@ -13,7 +13,7 @@ import { Reports } from './pages/Reports';
 import { Settings } from './pages/Settings';
 import { DayDetail } from './pages/DayDetail';
 import { Icon } from './Icon';
-import { ConfirmProvider } from './Confirm';
+import { ConfirmProvider, useConfirm } from './Confirm';
 
 function useNotificationClicks() {
   const navigate = useNavigate();
@@ -33,15 +33,16 @@ function Layout() {
   const { user, signOut } = useAuth();
   const store = useStore();
   const admin = user?.role === 'admin';
+  const ask = useConfirm();
+  const initials = (user?.name ?? '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toLocaleUpperCase('tr-TR');
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand"><Icon name="drop" /> Yıkama Takip</div>
-        <div className="who">
-          {store.kind === 'demo' && <span className="badge">DEMO</span>}
-          <span>{user?.name}</span>
-          <button className="link" onClick={() => signOut()}>Çıkış</button>
-        </div>
+        <div className="brand"><span className="brand-mark"><Icon name="drop" size={18} /></span> Yıkama Takip</div>
+        <span className="spacer" />
+        {store.kind === 'demo' && <span className="badge">DEMO</span>}
+        <button className="avatar" title={user?.name} aria-label={`${user?.name} — çıkış`}
+          onClick={async () => { if (await ask(`${user?.name} olarak giriş yaptınız. Çıkış yapılsın mı?`)) signOut(); }}>{initials}</button>
       </header>
       <main className="content"><Outlet /></main>
       <nav className="tabs">

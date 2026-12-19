@@ -36,14 +36,13 @@ export function Vehicles() {
 
   return (
     <div>
-      <div className="row">
-        <h1 style={{ margin: 0 }}>Araçlar</h1>
-        <span className="pill gray">{activeCount} aktif</span>
+      <div className="page-head">
+        <div><h1>Araçlar</h1><div className="sub-title">{activeCount} aktif araç</div></div>
         <span className="spacer" />
         {admin && <button className="btn small" onClick={() => setImporting(true)}>Excel'den yükle</button>}
         {admin && <button className="btn small primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Ekle</button>}
       </div>
-      <input style={{ marginTop: 12 }} placeholder="Plaka veya sahip ara" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input placeholder="Plaka veya sahip ara" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="seg">
         <button className={!showPassive ? 'on' : ''} onClick={() => setShowPassive(false)}>Aktif</button>
         <button className={showPassive ? 'on' : ''} onClick={() => setShowPassive(true)}>Pasif</button>

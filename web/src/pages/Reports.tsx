@@ -6,6 +6,7 @@ import { useStore, useVehicles, useWashers } from '../data/StoreContext';
 import { downloadXlsx, toSheetRows } from '../lib/exportXlsx';
 import { PRESET_LABELS, rangePreset, type Preset } from '../lib/ranges';
 import { Icon } from '../Icon';
+import { Ring } from '../Ring';
 import { EMBED_BLOCKED, IS_EMBED } from '../lib/embed';
 
 type Tab = 'daily' | 'vehicles' | 'owners' | 'worst' | 'staff';
@@ -76,7 +77,7 @@ export function Reports() {
 
   return (
     <div>
-      <div className="row"><h1 style={{ margin: 0 }}>Raporlar</h1><span className="spacer" />
+      <div className="page-head"><div><h1>Raporlar</h1><div className="sub-title">{shortDate(range.from)} – {shortDate(range.to)}</div></div><span className="spacer" />
         <div className="row no-print">
           <button className="btn small" onClick={exportAll} disabled={!computed}><Icon name="download" size={16} /> Excel</button>
           <button className="btn small" onClick={() => (IS_EMBED ? setError(EMBED_BLOCKED) : window.print())}>Yazdır / PDF</button>
@@ -88,7 +89,7 @@ export function Reports() {
           <button key={p} className={preset === p ? 'on' : ''} onClick={() => choose(p)}>{PRESET_LABELS[p]}</button>
         ))}
       </div>
-      <div className="row no-print">
+      <div className="row no-print" style={{ flexWrap: 'nowrap' }}>
         <label style={{ flex: 1, margin: 0 }}>Başlangıç
           <input type="date" value={range.from} max={range.to} onChange={(e) => setFrom(e.target.value)} />
         </label>
@@ -96,18 +97,16 @@ export function Reports() {
           <input type="date" value={range.to} min={range.from} onChange={(e) => setTo(e.target.value)} />
         </label>
       </div>
-      <p className="muted">{shortDate(range.from)} – {shortDate(range.to)}</p>
       {error && <p className="error">{error}</p>}
 
       {!computed ? <p className="muted center">Yükleniyor…</p> : (
         <>
-          <div className="counter">
-            <div className="muted">Toplam gelme oranı</div>
-            <div className="big">{computed.expected ? pctText(computed.arrived / computed.expected) : '—'}</div>
-            <div className="stats">
-              <span>{computed.expected} beklenen</span>
-              <span className="g">{computed.arrived} geldi</span>
-              <span className="r">{computed.expected - computed.arrived} gelmedi</span>
+          <div className="hero">
+            <Ring value={computed.expected ? computed.arrived / computed.expected : 0} size={104} stroke={10} />
+            <div className="nums">
+              <div className="muted">Toplam gelme oranı</div>
+              <div className="stat g"><b>{computed.arrived}</b><span>geldi</span></div>
+              <div className="stat r"><b>{computed.expected - computed.arrived}</b><span>gelmedi · {computed.expected} beklenen</span></div>
             </div>
           </div>
 

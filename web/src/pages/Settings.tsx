@@ -68,7 +68,7 @@ export function Settings() {
 
   return (
     <div>
-      <h1>Ayarlar</h1>
+      <div className="page-head"><div><h1>Ayarlar</h1><div className="sub-title">Bildirimler, tatiller ve personel</div></div></div>
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}><Icon name="bell" /> Bildirimler</h2>
@@ -107,7 +107,7 @@ export function Settings() {
       </div>
 
       <div className="card">
-        <div className="row"><h2 style={{ margin: 0 }}>Kullanıcılar</h2><span className="spacer" />
+        <div className="row"><h2 style={{ margin: 0 }}>Personel ve kullanıcılar</h2><span className="spacer" />
           <button className="btn small primary" onClick={() => setAdding(true)}>Kullanıcı ekle</button>
         </div>
         <div className="list" style={{ marginTop: 10, boxShadow: 'none', border: '1px solid var(--line)' }}>

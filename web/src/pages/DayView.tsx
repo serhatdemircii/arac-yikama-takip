@@ -6,6 +6,7 @@ import { useDay, useStore, useVehicles, useVisits, useWashers } from '../data/St
 import type { WasherRef } from '../data/store';
 import { washerOf } from '@ayt/shared';
 import { Icon } from '../Icon';
+import { Ring } from '../Ring';
 import { useConfirm } from '../Confirm';
 import { CameraButton } from '../CameraButton';
 import { ScanSheet } from './ScanSheet';
@@ -82,34 +83,33 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   }
 
   if (!summary) return <p className="muted center">Yükleniyor…</p>;
-  const pct = summary.expected ? Math.round((summary.arrived / summary.expected) * 100) : 0;
   const missingList = expected.filter((v) => !arrivedSet.has(v.plateNorm));
   const arrivedList = expected.filter((v) => arrivedSet.has(v.plateNorm));
   const shown = tab === 'missing' ? missingList : arrivedList;
 
   return (
     <div>
-      <div className="muted" style={{ marginBottom: 6 }}>{formatDateTr(date)}</div>
+      <div className="page-head">
+        <div><h1>{isToday ? 'Bugün' : 'Gün detayı'}</h1><div className="sub-title">{formatDateTr(date)}</div></div>
+      </div>
       {day.holiday ? (
         <div className="notice" style={{ margin: '0 0 12px' }}>{isToday ? 'Bugün tatil olarak işaretli.' : 'Bu gün tatil olarak işaretli.'}</div>
       ) : (
-        <div className="counter">
-          <div className="big" aria-hidden="true">
-            {summary.arrived}<small> / {summary.expected}</small>
-          </div>
-          <div className="sr-only">{`${summary.arrived} / ${summary.expected} geldi`}</div>
-          <div className="bar"><div style={{ width: `${pct}%` }} /></div>
-          <div className="stats">
-            <span className="g">{summary.arrived} geldi</span>
-            <span className="r">{summary.expected - summary.arrived} gelmedi</span>
-            <span className="muted">%{pct}</span>
+        <div className="hero">
+          <Ring value={summary.expected ? summary.arrived / summary.expected : 0} />
+          <div className="nums">
+            <div className="sr-only">{`${summary.arrived} / ${summary.expected} geldi`}</div>
+            <div className="stat g" aria-hidden="true"><b>{summary.arrived}</b><span>geldi</span></div>
+            <div className="stat r" aria-hidden="true"><b>{summary.expected - summary.arrived}</b><span>gelmedi</span></div>
+            <div className="muted" aria-hidden="true">{summary.expected} araç bekleniyor</div>
           </div>
         </div>
       )}
 
       {editable && !day.holiday && (
         <div className="plate-input">
-          <input ref={inputRef} aria-label="Plaka yazın" placeholder="Plaka yazın (ör. 34 ABC 123)" value={q}
+          <span className="kb"><Icon name="keyboard" size={20} /></span>
+          <input ref={inputRef} aria-label="Plaka yazın" placeholder="ya da plakayı yazın" value={q}
             autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false}
             onChange={(e) => { setQ(e.target.value); setMsg(null); }} onKeyDown={onKey} />
           {suggestions.length > 0 && (

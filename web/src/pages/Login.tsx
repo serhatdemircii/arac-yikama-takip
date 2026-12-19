@@ -28,9 +28,9 @@ export function Login() {
         <h1>Araç Yıkama Takip</h1>
         {store.kind === 'demo' ? (
           <>
-            <p className="muted">Bu bir demodur. 100 örnek araç ve geçmiş 9 haftalık kayıtlarla gelir; veriler yalnızca bu tarayıcıda tutulur.</p>
-            <button className="btn primary block" disabled={busy} onClick={() => go(undefined, 'yetkili')}>Yetkili olarak gir</button>
-            <button className="btn block" disabled={busy} onClick={() => go(undefined, 'personel')}>Personel olarak gir</button>
+            <p className="muted" style={{ margin: '0 0 18px' }}>Bu bir demodur. 100 örnek araç ve geçmiş 9 haftalık kayıtlarla gelir; veriler yalnızca bu tarayıcıda tutulur.</p>
+            <button className="btn primary block big" disabled={busy} onClick={() => go(undefined, 'yetkili')}>Yetkili olarak gir</button>
+            <button className="btn block big" disabled={busy} onClick={() => go(undefined, 'personel')}>Personel olarak gir</button>
           </>
         ) : (
           <form onSubmit={go}>

@@ -33,3 +33,14 @@ describe('matchPlate', () => {
   it('beklenmeyen ama kayıtlı aracı bulur', () => expect(matchPlate(['35KL55'], [A], [A, C]).vehicle).toBe(C));
   it('aday yoksa boş sonuç', () => expect(matchPlate([], [A], [A])).toEqual({ vehicle: null, plate: null, near: [] }));
 });
+
+describe('gerçek okuma hataları', () => {
+  const J = veh('41JG5557', '41 JG 5557');
+  it('TR şeridinden gelen fazladan baş karakter ve J→1 karışıklığında aracı önerir', () => {
+    const r = matchPlate(extractPlates('841 1G 5557\n'), [J, A], [J, A]);
+    expect(r.vehicle === J || r.near.includes(J)).toBe(true);
+  });
+  it('fazladan baş karakter tek başına sorun olmaz', () => {
+    expect(matchPlate(extractPlates('834 ABC 123'), [A], [A]).vehicle).toBe(A);
+  });
+});
