@@ -21,6 +21,7 @@ export function Settings() {
   const [users, setUsers] = useState<AppUser[]>([]);
   const [adding, setAdding] = useState(false);
   const [toast, setToast] = useState('');
+  const [notice, setNotice] = useState('');
   const ask = useConfirm();
   const [pushMsg, setPushMsg] = useState(() => PUSH_MESSAGES[pushSupport()]);
 
@@ -57,7 +58,7 @@ export function Settings() {
 
   async function simulate() {
     const text = await store.simulateEndOfDay?.();
-    if (text) setToast(text);
+    if (text) setNotice(text);
   }
 
   async function changeRole(u: AppUser, role: Role) {
@@ -131,6 +132,14 @@ export function Settings() {
 
       {adding && <AddUser onClose={() => setAdding(false)} onDone={async () => { setUsers(await store.listUsers()); setToast('Kullanıcı oluşturuldu.'); }} />}
       {toast && <div className="toast" role="status">{toast}</div>}
+      {notice && (
+        <div className="push-card" role="status" onClick={() => setNotice('')}>
+          <div className="push-app"><Icon name="drop" size={14} /> Yıkama Takip · şimdi</div>
+          <b>Yıkama günü özeti</b>
+          <div>{notice}</div>
+          <div className="push-hint">Gerçek uygulamada bu bildirim yetkilinin telefonuna gelir; dokununca gelmeyenler listesi açılır.</div>
+        </div>
+      )}
     </div>
   );
 }

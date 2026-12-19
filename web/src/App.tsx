@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter, Navigate, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { IS_EMBED } from './lib/embed';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { RequireRole } from './auth/RequireRole';
 import { StoreProvider, useStore } from './data/StoreContext';
@@ -52,12 +54,17 @@ function Layout() {
   );
 }
 
+function Router({ children }: { children: ReactNode }) {
+  if (IS_EMBED) return <MemoryRouter>{children}</MemoryRouter>;
+  return <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>{children}</BrowserRouter>;
+}
+
 export function App({ store }: { store: DataStore }) {
   return (
     <StoreProvider store={store}>
       <AuthProvider>
         <ConfirmProvider>
-        <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+        <Router>
           <Routes>
             <Route path="/giris" element={<Login />} />
             <Route element={<RequireRole><Layout /></RequireRole>}>
@@ -69,7 +76,7 @@ export function App({ store }: { store: DataStore }) {
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </BrowserRouter>
+        </Router>
         </ConfirmProvider>
       </AuthProvider>
     </StoreProvider>

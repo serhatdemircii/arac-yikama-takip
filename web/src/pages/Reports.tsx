@@ -6,6 +6,7 @@ import { useStore, useVehicles } from '../data/StoreContext';
 import { downloadXlsx, toSheetRows } from '../lib/exportXlsx';
 import { PRESET_LABELS, rangePreset, type Preset } from '../lib/ranges';
 import { Icon } from '../Icon';
+import { EMBED_BLOCKED, IS_EMBED } from '../lib/embed';
 
 type Tab = 'daily' | 'vehicles' | 'owners' | 'worst';
 const TABS: [Tab, string][] = [['daily', 'Günlük'], ['vehicles', 'Araçlar'], ['owners', 'Kişiler'], ['worst', 'Sık aksatanlar']];
@@ -58,6 +59,7 @@ export function Reports() {
 
   async function exportAll() {
     if (!computed) return;
+    if (IS_EMBED) return setError(EMBED_BLOCKED);
     await downloadXlsx(`yikama-raporu_${range.from}_${range.to}.xlsx`, {
       'Günlük': [['Tarih', 'Beklenen', 'Gelen', 'Gelmeyen', 'Tatil'],
         ...computed.daily.map((d) => [d.date, d.expected, d.arrived, d.expected - d.arrived, d.holiday ? 'Evet' : ''])],
@@ -73,7 +75,7 @@ export function Reports() {
       <div className="row"><h1 style={{ margin: 0 }}>Raporlar</h1><span className="spacer" />
         <div className="row no-print">
           <button className="btn small" onClick={exportAll} disabled={!computed}><Icon name="download" size={16} /> Excel</button>
-          <button className="btn small" onClick={() => window.print()}>Yazdır / PDF</button>
+          <button className="btn small" onClick={() => (IS_EMBED ? setError(EMBED_BLOCKED) : window.print())}>Yazdır / PDF</button>
         </div>
       </div>
 

@@ -3,11 +3,14 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const embed = process.env.VITE_EMBED === '1';
+
 export default defineConfig({
-  base: process.env.VITE_BASE ?? '/',
+  base: embed ? './' : (process.env.VITE_BASE ?? '/'),
   plugins: [
     react(),
     VitePWA({
+      disable: embed, // gömülü demo sayfasında servis çalışanı yok
       registerType: 'autoUpdate',
       manifest: {
         name: 'Araç Yıkama Takip', short_name: 'Yıkama', lang: 'tr', display: 'standalone',

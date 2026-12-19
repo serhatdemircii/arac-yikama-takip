@@ -91,7 +91,7 @@ export function createDemoStore(clock: () => Date = () => new Date()): DataStore
   }
   const listeners = new Set<() => void>();
   const save = () => {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* depolama yoksa yalnız bellekte tutulur */ }
     listeners.forEach((l) => l());
   };
   const watch = <T,>(get: () => T, cb: (v: T) => void): Unsub => {
@@ -108,7 +108,7 @@ export function createDemoStore(clock: () => Date = () => new Date()): DataStore
   return {
     kind: 'demo',
     now: clock,
-    reset() { localStorage.removeItem(KEY); state = seed(clock()); save(); },
+    reset() { try { localStorage.removeItem(KEY); } catch { /* yok say */ } state = seed(clock()); save(); },
 
     onAuth: (cb) => watch(me, cb),
     async signIn(email) {
@@ -167,7 +167,7 @@ export function createDemoStore(clock: () => Date = () => new Date()): DataStore
 
     async enablePush() {
       if (typeof Notification === 'undefined') throw new Error('Bu tarayıcı bildirim desteklemiyor.');
-      const p = await Notification.requestPermission();
+      const p = await Notification.requestPermission().catch(() => 'denied' as NotificationPermission);
       if (p !== 'granted') throw new Error('Bildirim izni verilmedi.');
     },
     async simulateEndOfDay() {
@@ -175,10 +175,12 @@ export function createDemoStore(clock: () => Date = () => new Date()): DataStore
       const summary = summarizeDay(state.vehicles, dayInfo(date), state.visits.filter((v) => v.date === date).map(toVisit));
       const body = summary.holiday ? 'Bugün tatil olarak işaretli; bildirim gönderilmez.' : notificationBody(summary);
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && !summary.holiday) {
-        const reg = await navigator.serviceWorker?.getRegistration();
-        const opts = { body, data: { url: `/gun/${date}` }, icon: 'icons/icon-192.png' };
-        if (reg) await reg.showNotification(NOTIFY_TITLE, opts);
-        else new Notification(NOTIFY_TITLE, opts);
+        try {
+          const reg = await navigator.serviceWorker?.getRegistration();
+          const opts = { body, data: { url: `/gun/${date}` }, icon: 'icons/icon-192.png' };
+          if (reg) await reg.showNotification(NOTIFY_TITLE, opts);
+          else new Notification(NOTIFY_TITLE, opts);
+        } catch { /* sayfa içinde gösterilir */ }
       }
       return body;
     },

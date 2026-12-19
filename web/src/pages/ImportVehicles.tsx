@@ -3,6 +3,7 @@ import { parseVehicleRows, WEEKDAY_SHORT } from '@ayt/shared';
 import type { Vehicle } from '@ayt/shared';
 import { downloadXlsx, readRows, TEMPLATE } from '../lib/exportXlsx';
 import { Icon } from '../Icon';
+import { EMBED_BLOCKED, IS_EMBED } from '../lib/embed';
 
 interface Props { vehicles: Vehicle[]; today: string; onImport: (vs: Vehicle[]) => Promise<void>; onClose: () => void }
 
@@ -33,7 +34,7 @@ export function ImportVehicles({ vehicles, today, onImport, onClose }: Props) {
   return (
     <div>
       <p className="muted">Sütunlar: <b>Plaka, Sahibi, Telefon, Yıkama Günü, Not</b>. Birden fazla gün virgülle yazılabilir (ör. "Salı, Cuma").</p>
-      <button className="btn small" onClick={() => downloadXlsx('arac-sablonu.xlsx', { Araçlar: TEMPLATE })}>
+      <button className="btn small" onClick={() => (IS_EMBED ? setError(EMBED_BLOCKED) : downloadXlsx('arac-sablonu.xlsx', { Araçlar: TEMPLATE }))}>
         <Icon name="download" size={16} /> Şablonu indir
       </button>
       <label>Dosya seç<input type="file" accept=".xlsx,.csv" onChange={(e) => pick(e.target.files?.[0])} /></label>
