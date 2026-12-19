@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { DayInfo, Vehicle, Visit } from '@ayt/shared';
+import type { DayInfo, Vehicle, Visit, Washer } from '@ayt/shared';
 import type { DataStore, Settings } from './store';
 
 const Ctx = createContext<DataStore | null>(null);
@@ -36,4 +36,8 @@ export function useDay(date: string): DayInfo {
 export function useSettings(): Settings | null {
   const s = useStore();
   return useWatch<Settings | null>((cb) => s.watchSettings(cb), null, [s]);
+}
+export function useWashers(): Washer[] {
+  const s = useStore();
+  return useWatch<Washer[]>((cb) => s.watchWashers(cb), [], [s]);
 }

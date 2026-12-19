@@ -36,3 +36,11 @@ it('tarih alanı temizlenince uygulama çökmez', async () => {
   await user.clear(from);
   expect(screen.getByText('Toplam gelme oranı')).toBeInTheDocument();
 });
+
+it('personel sekmesi her yıkayanın sayısını gösterir', async () => {
+  await renderWithStore(<Reports />, 'yetkili');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Personel' }));
+  expect(screen.getByRole('columnheader', { name: 'Yıkadığı' })).toBeInTheDocument();
+  expect(screen.getByRole('row', { name: /Mehmet Usta/ })).toBeInTheDocument();
+});

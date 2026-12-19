@@ -1,6 +1,7 @@
-import type { DayInfo, Role, Vehicle, Visit } from '@ayt/shared';
+import type { DayInfo, Role, Vehicle, Visit, Washer } from '@ayt/shared';
 
 export type Unsub = () => void;
+export interface WasherRef { uid: string; name: string }
 export interface AppUser { uid: string; name: string; role: Role; email?: string }
 export interface Settings { notifyTime: string }
 export interface NewUserInput { email: string; password: string; name: string; role: Role }
@@ -23,7 +24,10 @@ export interface DataStore {
 
   watchVisits(date: string, cb: (vs: Visit[]) => void): Unsub;
   watchDay(date: string, cb: (d: DayInfo) => void): Unsub;
-  markArrived(date: string, plateNorm: string, uid: string): Promise<void>;
+  markArrived(date: string, plateNorm: string, uid: string, washer?: WasherRef): Promise<void>;
+  /** Yalnız yetkili: kaydın yıkayanını düzeltir */
+  setWasher(date: string, plateNorm: string, washer: WasherRef, uid: string): Promise<void>;
+  watchWashers(cb: (ws: Washer[]) => void): Unsub;
   unmarkArrived(date: string, plateNorm: string, uid: string): Promise<void>;
   loadRange(from: string, to: string): Promise<{ visits: Visit[]; days: DayInfo[] }>;
 

@@ -12,6 +12,7 @@ export async function seed() {
   for (const [uid, email, name, role] of [['admin1', 'yetkili@ornek.com', 'Test Yetkili', 'admin'], ['staff1', 'personel@ornek.com', 'Test Personel', 'staff']]) {
     await auth.createUser({ uid, email, password: 'gizli123', displayName: name }).catch(() => {});
     await db.doc(`users/${uid}`).set({ name, role, fcmTokens: [] });
+    await db.doc(`washers/${uid}`).set({ name, active: true });
   }
   const batch = db.batch();
   for (let i = 0; i < 100; i++) {

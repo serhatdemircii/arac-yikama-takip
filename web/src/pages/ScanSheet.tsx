@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { extractPlates, formatPlate, isExpected, matchPlate, normalizePlate } from '@ayt/shared';
 import type { Vehicle } from '@ayt/shared';
-import { useStore } from '../data/StoreContext';
+import { useStore, useWashers } from '../data/StoreContext';
+import { useAuth } from '../auth/AuthProvider';
+import type { WasherRef } from '../data/store';
 import { downscale } from '../lib/image';
 import { Modal } from '../Modal';
 import { Icon } from '../Icon';
@@ -9,7 +11,7 @@ import { Icon } from '../Icon';
 interface Props {
   photo: File; date: string; isToday: boolean;
   expected: Vehicle[]; vehicles: Vehicle[]; arrived: Set<string>;
-  onMark: (v: Vehicle) => Promise<void>; onRetake: () => void; onClose: () => void;
+  onMark: (v: Vehicle, washer: WasherRef) => Promise<void>; onRetake: () => void; onClose: () => void;
 }
 
 type State = { kind: 'reading' } | { kind: 'done'; plate: string | null; vehicle: Vehicle | null; near: Vehicle[] } | { kind: 'failed' };
@@ -24,6 +26,10 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const { user } = useAuth();
+  const washers = useWashers().filter((w) => w.active);
+  const [washerUid, setWasherUid] = useState(user?.uid ?? '');
+  const washer: WasherRef = washers.find((w) => w.uid === washerUid) ?? { uid: user?.uid ?? '', name: user?.name ?? '' };
   const preview = useMemo(() => (typeof URL.createObjectURL === 'function' ? URL.createObjectURL(photo) : ''), [photo]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
@@ -47,7 +53,7 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
 
   async function mark(v: Vehicle) {
     setBusy(true);
-    try { await onMark(v); onClose(); }
+    try { await onMark(v, { uid: washer.uid, name: washer.name }); onClose(); }
     catch { setError(`${v.plate} kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.`); }
     finally { setBusy(false); }
   }
@@ -97,6 +103,13 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
           </>
         )}
 
+        {state.kind !== 'reading' && washers.length > 1 && (
+          <label className="scan-type">Yıkayan
+            <select value={washer.uid} onChange={(e) => setWasherUid(e.target.value)}>
+              {washers.map((w) => <option key={w.uid} value={w.uid}>{w.name}</option>)}
+            </select>
+          </label>
+        )}
         {state.kind !== 'reading' && (
           <>
             <label className="scan-type">Plakayı yazın

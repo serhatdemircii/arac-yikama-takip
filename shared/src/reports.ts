@@ -1,5 +1,5 @@
 import { expectedVehicles } from './schedule';
-import type { DayInfo, DaySummary, OwnerStat, Vehicle, VehicleStat, Visit } from './types';
+import type { DayInfo, DaySummary, OwnerStat, Vehicle, VehicleStat, Visit, Washer, WasherStat } from './types';
 
 const rateOf = (expected: number, arrived: number) => (expected === 0 ? 1 : arrived / expected);
 
@@ -56,4 +56,34 @@ export function worstOffenders(stats: VehicleStat[], limit: number): VehicleStat
   return stats.filter((s) => s.missed > 0)
     .sort((a, b) => b.missed - a.missed || a.rate - b.rate || a.plateNorm.localeCompare(b.plateNorm))
     .slice(0, limit);
+}
+
+/** Yıkayan kişi: kayıtta yoksa işaretleyen kişi */
+export const washerOf = (v: Visit) => v.washedBy ?? v.markedBy;
+
+/** Seçilen günlerde her personelin yıkadığı araç sayısı, çalıştığı gün, gün ortalaması, en yoğun günü. */
+export function washerReport(visits: Visit[], washers: Washer[], days: string[]): WasherStat[] {
+  const inRange = new Set(days);
+  const names = new Map(washers.map((w) => [w.uid, w.name]));
+  const perPerson = new Map<string, Map<string, number>>();
+  for (const w of washers) if (w.active) perPerson.set(w.uid, new Map());
+  for (const v of visits) {
+    if (!inRange.has(v.date)) continue;
+    const uid = washerOf(v);
+    const byDay = perPerson.get(uid) ?? new Map<string, number>();
+    byDay.set(v.date, (byDay.get(v.date) ?? 0) + 1);
+    perPerson.set(uid, byDay);
+  }
+  const out: WasherStat[] = [];
+  for (const [uid, byDay] of perPerson) {
+    let washed = 0; let busiestDate: string | null = null; let busiestCount = 0;
+    for (const [d, n] of [...byDay].sort(([a], [b]) => a.localeCompare(b))) {
+      washed += n;
+      if (n > busiestCount) { busiestCount = n; busiestDate = d; }
+    }
+    const daysWorked = byDay.size;
+    out.push({ uid, name: names.get(uid) ?? 'Bilinmeyen', washed, daysWorked,
+      perDay: daysWorked ? Math.round((washed / daysWorked) * 10) / 10 : 0, busiestDate, busiestCount });
+  }
+  return out.sort((a, b) => b.washed - a.washed || a.name.localeCompare(b.name, 'tr'));
 }

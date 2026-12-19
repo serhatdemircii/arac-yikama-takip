@@ -4,11 +4,20 @@ import {
 import type { DayInfo, Role, Vehicle, Visit, Weekday } from '@ayt/shared';
 import type { AppUser, DataStore, Settings, Unsub } from './store';
 
-const KEY = 'ayt-demo-v1';
+const STAFF: AppUser[] = [
+  { uid: 'demo-staff', name: 'Demo Personel', role: 'staff', email: 'personel' },
+  { uid: 'st-mehmet', name: 'Mehmet Usta', role: 'staff', email: 'mehmet' },
+  { uid: 'st-ali', name: 'Ali Kaya', role: 'staff', email: 'ali' },
+  { uid: 'st-hasan', name: 'Hasan Demir', role: 'staff', email: 'hasan' },
+  { uid: 'st-emre', name: 'Emre Şahin', role: 'staff', email: 'emre' },
+  { uid: 'st-burak', name: 'Burak Yıldız', role: 'staff', email: 'burak' },
+];
+
+const KEY = 'ayt-demo-v2';
 
 interface DemoState {
   vehicles: Vehicle[];
-  visits: { date: string; plateNorm: string; markedAt: string; markedBy: string }[];
+  visits: { date: string; plateNorm: string; markedAt: string; markedBy: string; washedBy?: string; washedByName?: string }[];
   holidays: string[];
   settings: Settings;
   users: AppUser[];
@@ -65,18 +74,23 @@ function seed(now: Date): DemoState {
     for (const v of vehicles) {
       if (!v.washDays.includes(weekdayOf(d))) continue;
       if (r() < reliability.get(v.plateNorm)!) {
-        visits.push({ date: d, plateNorm: v.plateNorm, markedAt: `${d}T10:00:00+03:00`, markedBy: 'demo-staff' });
+        const w = STAFF[Math.floor(r() * r() * STAFF.length)]; // bazı personel daha çok yıkar
+        const hh = String(8 + Math.floor(r() * 9)).padStart(2, '0');
+        const mm = String(Math.floor(r() * 60)).padStart(2, '0');
+        visits.push({ date: d, plateNorm: v.plateNorm, markedAt: `${d}T${hh}:${mm}:00+03:00`, markedBy: w.uid, washedBy: w.uid, washedByName: w.name });
       }
     }
   }
   // bugün: ilk 70 araç gelmiş
-  vehicles.slice(0, 70).forEach((v) =>
-    visits.push({ date: today, plateNorm: v.plateNorm, markedAt: now.toISOString(), markedBy: 'demo-staff' }));
+  vehicles.slice(0, 70).forEach((v, i) => {
+    const w = STAFF[i % STAFF.length];
+    visits.push({ date: today, plateNorm: v.plateNorm, markedAt: now.toISOString(), markedBy: w.uid, washedBy: w.uid, washedByName: w.name });
+  });
   return {
     vehicles, visits, holidays: [], settings: { notifyTime: '18:00' }, currentUid: null,
     users: [
       { uid: 'demo-admin', name: 'Demo Yetkili', role: 'admin', email: 'yetkili' },
-      { uid: 'demo-staff', name: 'Demo Personel', role: 'staff', email: 'personel' },
+      ...STAFF,
     ],
   };
 }
@@ -104,8 +118,10 @@ export function createDemoStore(
     return () => { listeners.delete(l); };
   };
   const me = () => state.users.find((u) => u.uid === state.currentUid) ?? null;
-  const toVisit = (v: DemoState['visits'][number]): Visit =>
-    ({ date: v.date, dayKey: dayKeyOf(v.date), plateNorm: v.plateNorm, markedAt: new Date(v.markedAt), markedBy: v.markedBy });
+  const toVisit = (v: DemoState['visits'][number]): Visit => ({
+    date: v.date, dayKey: dayKeyOf(v.date), plateNorm: v.plateNorm, markedAt: new Date(v.markedAt), markedBy: v.markedBy,
+    ...(v.washedBy ? { washedBy: v.washedBy, washedByName: v.washedByName } : {}),
+  });
   const dayInfo = (date: string): DayInfo => ({ date, holiday: state.holidays.includes(date) });
 
   return {
@@ -139,10 +155,15 @@ export function createDemoStore(
 
     watchVisits: (date, cb) => watch(() => state.visits.filter((v) => v.date === date).map(toVisit), cb),
     watchDay: (date, cb) => watch(() => dayInfo(date), cb),
-    async markArrived(date, plateNorm, uid) {
+    async markArrived(date, plateNorm, uid, washer) {
       if (state.visits.some((v) => v.date === date && v.plateNorm === plateNorm)) return;
-      state.visits.push({ date, plateNorm, markedAt: clock().toISOString(), markedBy: uid }); save();
+      const w = washer ?? { uid, name: state.users.find((u) => u.uid === uid)?.name ?? '' };
+      state.visits.push({ date, plateNorm, markedAt: clock().toISOString(), markedBy: uid, washedBy: w.uid, washedByName: w.name }); save();
     },
+    async setWasher(date, plateNorm, washer) {
+      state.visits = state.visits.map((v) => v.date === date && v.plateNorm === plateNorm ? { ...v, washedBy: washer.uid, washedByName: washer.name } : v); save();
+    },
+    watchWashers: (cb) => watch(() => state.users.map((u) => ({ uid: u.uid, name: u.name, active: true })), cb),
     async unmarkArrived(date, plateNorm) {
       state.visits = state.visits.filter((v) => !(v.date === date && v.plateNorm === plateNorm)); save();
     },

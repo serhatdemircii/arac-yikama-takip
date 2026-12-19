@@ -62,3 +62,23 @@ describe('Kamerayla plaka okuma', () => {
     expect(await screen.findByText('71 / 100 geldi')).toBeInTheDocument();
   });
 });
+
+describe('Yıkayan personel', () => {
+  it('varsayılan yıkayan giriş yapan kişidir; değiştirilirse kayıt o kişiye yazılır', async () => {
+    const { store, vs, user } = await setup((vs) => vs[90].plate);
+    const select = await screen.findByLabelText('Yıkayan');
+    expect((select as HTMLSelectElement).selectedOptions[0].textContent).toBe('Demo Personel');
+    await user.selectOptions(select, 'Mehmet Usta');
+    await user.click(screen.getByRole('button', { name: 'Geldi olarak işaretle' }));
+    await screen.findByText('71 / 100 geldi');
+    const visits = firstValue<import('@ayt/shared').Visit[]>((cb) => store.watchVisits('2026-12-22', cb));
+    expect(visits.find((v) => v.plateNorm === vs[90].plateNorm)).toMatchObject({ washedByName: 'Mehmet Usta', markedBy: 'demo-staff' });
+  });
+
+  it('gelenler listesinde yıkayanın adı görünür', async () => {
+    const { user } = await setup((vs) => vs[90].plate);
+    await user.click(await screen.findByRole('button', { name: 'Geldi olarak işaretle' }));
+    await user.click(await screen.findByRole('button', { name: /Gelenler/ }));
+    expect((await screen.findAllByText(/Demo Personel ·/)).length).toBeGreaterThan(0);
+  });
+});

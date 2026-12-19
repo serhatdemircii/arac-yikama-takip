@@ -23,6 +23,8 @@ beforeEach(async () => {
     await setDoc(doc(db, 'users/staff1'), { name: 'Personel', role: 'staff', fcmTokens: [] });
     await setDoc(doc(db, 'users/admin1'), { name: 'Yetkili', role: 'admin', fcmTokens: [] });
     await setDoc(doc(db, 'vehicles/34ABC123'), { plateNorm: '34ABC123' });
+    await setDoc(doc(db, 'washers/staff1'), { name: 'Personel', active: true });
+    await setDoc(doc(db, 'washers/staff2'), { name: 'Personel 2', active: true });
   });
 });
 
@@ -94,6 +96,25 @@ describe('firestore kuralları', () => {
     await assertFails(addDoc(collection(staff(), 'audit'), { by: 'admin1', at: serverTimestamp(), action: 'visit_add', date: today, plateNorm: '34ABC123' }));
     await assertFails(getDoc(doc(staff(), 'audit/x')));
     await assertSucceeds(getDoc(doc(admin(), 'audit/x')));
+  });
+  it('yıkayan listesini üyeler okur, yalnız yetkili yazar', async () => {
+    await assertSucceeds(getDoc(doc(staff(), 'washers/staff2')));
+    await assertFails(setDoc(doc(staff(), 'washers/x'), { name: 'X', active: true }));
+    await assertSucceeds(setDoc(doc(admin(), 'washers/x'), { name: 'X', active: true }));
+  });
+  it('personel başka bir kayıtlı yıkayan adına işaretleyebilir (ortak telefon)', async () => {
+    await assertSucceeds(setDoc(doc(staff(), `visits/${today}_34ABC123`), { ...visitData(today, 'staff1'), washedBy: 'staff2', washedByName: 'Personel 2' }));
+  });
+  it('kayıtlı olmayan yıkayan reddedilir', async () => {
+    await assertFails(setDoc(doc(staff(), `visits/${today}_34ABC123`), { ...visitData(today, 'staff1'), washedBy: 'yok', washedByName: 'Yok' }));
+  });
+  it('yıkayanı yalnız yetkili değiştirir; diğer alanlara dokunamaz', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `visits/${yesterday}_34ABC123`), { date: yesterday, dayKey: dayKeyOf(yesterday), plateNorm: '34ABC123', markedBy: 'staff1', markedAt: serverTimestamp(), washedBy: 'staff1', washedByName: 'Personel' });
+    });
+    await assertSucceeds(updateDoc(doc(admin(), `visits/${yesterday}_34ABC123`), { washedBy: 'staff2', washedByName: 'Personel 2' }));
+    await assertFails(updateDoc(doc(admin(), `visits/${yesterday}_34ABC123`), { washedBy: 'yok', washedByName: 'Yok' }));
+    await assertFails(updateDoc(doc(staff(), `visits/${yesterday}_34ABC123`), { washedBy: 'staff1', washedByName: 'Personel' }));
   });
   it('ayarları herkes okur, yalnız yetkili yazar', async () => {
     await assertSucceeds(getDoc(doc(staff(), 'settings/app')));

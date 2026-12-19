@@ -21,6 +21,10 @@ describe('createUserCore', () => {
     expect((await auth.getUser(uid)).email).toBe('yeni@ornek.com');
     expect((await db.doc(`users/${uid}`).get()).data()).toEqual({ name: 'Yeni Kişi', role: 'staff', fcmTokens: [] });
   });
+  it('yeni kullanıcı yıkayan listesine eklenir', async () => {
+    const { uid } = await createUserCore(auth, db, 'admin1', input);
+    expect((await db.doc(`washers/${uid}`).get()).data()).toEqual({ name: 'Yeni Kişi', active: true });
+  });
   it('geçersiz rol reddedilir', async () => {
     await expect(createUserCore(auth, db, 'admin1', { ...input, role: 'boss' as never })).rejects.toMatchObject({ code: 'invalid-argument' });
   });

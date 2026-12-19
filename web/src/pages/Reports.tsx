@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { datesBetween, istanbulDate, ownerReport, periodReport, summarizeDay, worstOffenders } from '@ayt/shared';
+import { datesBetween, istanbulDate, ownerReport, periodReport, summarizeDay, washerReport, worstOffenders } from '@ayt/shared';
 import type { DayInfo, Visit } from '@ayt/shared';
-import { useStore, useVehicles } from '../data/StoreContext';
+import { useStore, useVehicles, useWashers } from '../data/StoreContext';
 import { downloadXlsx, toSheetRows } from '../lib/exportXlsx';
 import { PRESET_LABELS, rangePreset, type Preset } from '../lib/ranges';
 import { Icon } from '../Icon';
 import { EMBED_BLOCKED, IS_EMBED } from '../lib/embed';
 
-type Tab = 'daily' | 'vehicles' | 'owners' | 'worst';
-const TABS: [Tab, string][] = [['daily', 'Günlük'], ['vehicles', 'Araçlar'], ['owners', 'Kişiler'], ['worst', 'Sık aksatanlar']];
+type Tab = 'daily' | 'vehicles' | 'owners' | 'worst' | 'staff';
+const TABS: [Tab, string][] = [['daily', 'Günlük'], ['vehicles', 'Araçlar'], ['owners', 'Kişiler'], ['worst', 'Sık aksatanlar'], ['staff', 'Personel']];
 const pctText = (r: number) => `%${Math.round(r * 100)}`;
 const shortDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', weekday: 'short', timeZone: 'UTC' });
 
@@ -21,6 +21,7 @@ function RateBadge({ rate }: { rate: number }) {
 export function Reports() {
   const store = useStore();
   const vehicles = useVehicles();
+  const washers = useWashers();
   const today = istanbulDate(store.now());
   const [preset, setPreset] = useState<Preset | 'custom'>('thisMonth');
   const [range, setRange] = useState(() => rangePreset('thisMonth', today));
@@ -49,8 +50,9 @@ export function Reports() {
     const worst = worstOffenders(stats, 20);
     const expected = stats.reduce((a, s) => a + s.expected, 0);
     const arrived = stats.reduce((a, s) => a + s.arrived, 0);
-    return { daily, stats, owners, worst, expected, arrived };
-  }, [vehicles, data, range, today]);
+    const staff = washerReport(data.visits, washers, days.map((d) => d.date));
+    return { daily, stats, owners, worst, expected, arrived, staff };
+  }, [vehicles, data, range, today, washers]);
 
   function choose(p: Preset) { setPreset(p); setRange(rangePreset(p, today)); }
   const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -67,6 +69,8 @@ export function Reports() {
       'Kişiler': [['Kişi', 'Araç', 'Beklenen', 'Gelen', 'Gelmeyen', 'Gelme Oranı (%)'],
         ...computed.owners.map((o) => [o.ownerName, o.vehicles, o.expected, o.arrived, o.missed, Math.round(o.rate * 100)])],
       'Sık Aksatanlar': toSheetRows(computed.worst),
+      'Personel': [['Personel', 'Yıkadığı', 'Çalıştığı gün', 'Günlük ort.', 'En yoğun gün', 'O gün'],
+        ...computed.staff.map((w) => [w.name, w.washed, w.daysWorked, w.perDay, w.busiestDate ?? '', w.busiestCount])],
     });
   }
 
@@ -144,6 +148,21 @@ export function Reports() {
                   {(tab === 'worst' ? computed.worst : computed.stats).length === 0 && (
                     <tr><td colSpan={5} className="empty">{tab === 'worst' ? 'Bu aralıkta aksatan araç yok.' : 'Kayıt yok.'}</td></tr>
                   )}
+                </tbody>
+              </table>
+            )}
+            {tab === 'staff' && (
+              <table>
+                <thead><tr><th>Personel</th><th className="num">Yıkadığı</th><th className="num">Gün</th><th className="num">Günlük ort.</th><th>En yoğun gün</th></tr></thead>
+                <tbody>
+                  {computed.staff.map((w) => (
+                    <tr key={w.uid}>
+                      <td>{w.name}</td><td className="num"><b>{w.washed}</b></td><td className="num">{w.daysWorked}</td>
+                      <td className="num">{w.perDay.toLocaleString('tr-TR')}</td>
+                      <td>{w.busiestDate ? `${shortDate(w.busiestDate)} (${w.busiestCount})` : '—'}</td>
+                    </tr>
+                  ))}
+                  {computed.staff.length === 0 && <tr><td colSpan={5} className="empty">Kayıt yok.</td></tr>}
                 </tbody>
               </table>
             )}

@@ -2,7 +2,9 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { expectedVehicles, formatPlate, isExpected, normalizePlate, summarizeDay } from '@ayt/shared';
 import type { Vehicle } from '@ayt/shared';
 import { useAuth } from '../auth/AuthProvider';
-import { useDay, useStore, useVehicles, useVisits } from '../data/StoreContext';
+import { useDay, useStore, useVehicles, useVisits, useWashers } from '../data/StoreContext';
+import type { WasherRef } from '../data/store';
+import { washerOf } from '@ayt/shared';
 import { Icon } from '../Icon';
 import { useConfirm } from '../Confirm';
 import { CameraButton } from '../CameraButton';
@@ -23,6 +25,9 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const [msg, setMsg] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const ask = useConfirm();
+  const washers = useWashers();
+  const visitBy = useMemo(() => new Map((visits ?? []).map((v) => [v.plateNorm, v])), [visits]);
+  const admin = user?.role === 'admin';
   const [photo, setPhoto] = useState<File | null>(null);
 
   const expected = useMemo(() => (vehicles ? expectedVehicles(vehicles, day) : []), [vehicles, day]);
@@ -44,15 +49,15 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
     if (arrivedSet.has(v.plateNorm)) return setMsg({ kind: 'warn', text: `${v.plate} zaten işaretli.` });
     setMsg({ kind: 'ok', text: `${v.plate} geldi olarak işaretlendi.` });
     try {
-      await store.markArrived(date, v.plateNorm, user.uid);
+      await store.markArrived(date, v.plateNorm, user.uid, { uid: user.uid, name: user.name });
     } catch {
       setMsg({ kind: 'warn', text: `${v.plate} kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.` });
     }
   }
 
-  async function markOrThrow(v: Vehicle) {
+  async function markOrThrow(v: Vehicle, washer: WasherRef) {
     if (!user) return;
-    await store.markArrived(date, v.plateNorm, user.uid);
+    await store.markArrived(date, v.plateNorm, user.uid, washer);
     setMsg({ kind: 'ok', text: `${v.plate} geldi olarak işaretlendi.` });
   }
 
@@ -133,7 +138,21 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
             {shown.sort((a, b) => a.plateNorm.localeCompare(b.plateNorm)).map((v) => (
               <div className="item" key={v.plateNorm}>
                 <span className="plate">{formatPlate(v.plateNorm)}</span>
-                <div className="main"><div className="sub" style={{ marginTop: 0 }}>{v.ownerName || '—'}</div></div>
+                <div className="main">
+                  <div className="sub" style={{ marginTop: 0 }}>{v.ownerName || '—'}</div>
+                  {tab === 'arrived' && visitBy.get(v.plateNorm) && (() => {
+                    const vis = visitBy.get(v.plateNorm)!;
+                    const who = vis.washedByName || washers.find((w) => w.uid === washerOf(vis))?.name || '—';
+                    const at = vis.markedAt.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
+                    return admin && editable ? (
+                      <select className="inline-select" aria-label={`${v.plate} yıkayan`} value={washerOf(vis)}
+                        onChange={(e) => { const w = washers.find((x) => x.uid === e.target.value); if (w && user) store.setWasher(date, v.plateNorm, { uid: w.uid, name: w.name }, user.uid).catch(() => setMsg({ kind: 'warn', text: 'Yıkayan değiştirilemedi.' })); }}>
+                        {!washers.some((w) => w.uid === washerOf(vis)) && <option value={washerOf(vis)}>{who}</option>}
+                        {washers.map((w) => <option key={w.uid} value={w.uid}>{w.name} · {at}</option>)}
+                      </select>
+                    ) : <div className="sub washer">{who} · {at}</div>;
+                  })()}
+                </div>
                 {tab === 'missing' && v.ownerPhone && (
                   <a className="btn small" href={`tel:${v.ownerPhone}`} aria-label={`${v.ownerName} ara`}><Icon name="phone" size={16} /></a>
                 )}
@@ -152,7 +171,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
       {editable && !day.holiday && <CameraButton onPhoto={setPhoto} />}
       {photo && vehicles && (
         <ScanSheet photo={photo} date={date} isToday={isToday} expected={expected} vehicles={vehicles} arrived={arrivedSet}
-          onMark={async (v) => { await markOrThrow(v); }} onClose={() => setPhoto(null)}
+          onMark={markOrThrow} onClose={() => setPhoto(null)}
           onRetake={() => { setPhoto(null); setTimeout(() => (document.querySelector('input[aria-label="Plakayı çek"]') as HTMLInputElement | null)?.click(), 0); }} />
       )}
     </div>

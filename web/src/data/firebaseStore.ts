@@ -7,11 +7,12 @@ import {
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { dayKeyOf, DEFAULT_NOTIFY_TIME, reactivate } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit } from '@ayt/shared';
-import type { DataStore, Settings } from './store';
+import type { DataStore, Settings, WasherRef } from './store';
 import { blobToBase64 } from '../lib/image';
 import { enableFcmPush, rememberToken, savedToken } from '../lib/push';
 
 const toVisit = (d: Record<string, unknown>): Visit => ({
+  ...(typeof d.washedBy === 'string' ? { washedBy: d.washedBy, washedByName: String(d.washedByName ?? '') } : {}),
   date: d.date as string, dayKey: d.dayKey as number, plateNorm: d.plateNorm as string, markedBy: d.markedBy as string,
   markedAt: d.markedAt instanceof Timestamp ? d.markedAt.toDate() : new Date(),
 });
@@ -33,10 +34,11 @@ export function createFirebaseStore(config: FirebaseOptions, opts: { emulators?:
     connectFunctionsEmulator(functions, '127.0.0.1', 5001);
   }
 
-  async function writeVisit(date: string, plateNorm: string, uid: string, add: boolean) {
+  async function writeVisit(date: string, plateNorm: string, uid: string, add: boolean, washer?: WasherRef) {
     const b = writeBatch(db);
     const ref = doc(db, 'visits', `${date}_${plateNorm}`);
-    if (add) b.set(ref, { date, dayKey: dayKeyOf(date), plateNorm, markedBy: uid, markedAt: serverTimestamp() });
+    const w = washer ? { washedBy: washer.uid, washedByName: washer.name } : {};
+    if (add) b.set(ref, { date, dayKey: dayKeyOf(date), plateNorm, markedBy: uid, markedAt: serverTimestamp(), ...w });
     else b.delete(ref);
     b.set(doc(collection(db, 'audit')), { at: serverTimestamp(), by: uid, action: add ? 'visit_add' : 'visit_remove', date, plateNorm });
     await b.commit();
@@ -91,7 +93,15 @@ export function createFirebaseStore(config: FirebaseOptions, opts: { emulators?:
     watchVisits: (date, cb) => onSnapshot(query(collection(db, 'visits'), where('date', '==', date)),
       (s) => cb(s.docs.map((d) => toVisit(d.data())))),
     watchDay: (date, cb) => onSnapshot(doc(db, 'days', date), (s) => cb({ date, holiday: s.data()?.holiday === true })),
-    markArrived: (date, p, uid) => writeVisit(date, p, uid, true),
+    markArrived: (date, p, uid, washer) => writeVisit(date, p, uid, true, washer),
+    async setWasher(date, p, washer, uid) {
+      const b = writeBatch(db);
+      b.update(doc(db, 'visits', `${date}_${p}`), { washedBy: washer.uid, washedByName: washer.name });
+      b.set(doc(collection(db, 'audit')), { at: serverTimestamp(), by: uid, action: 'washer_change', date, plateNorm: p, washedBy: washer.uid });
+      await b.commit();
+    },
+    watchWashers: (cb) => onSnapshot(collection(db, 'washers'),
+      (s) => cb(s.docs.map((d) => ({ uid: d.id, name: d.data().name as string, active: d.data().active !== false })))),
     unmarkArrived: (date, p, uid) => writeVisit(date, p, uid, false),
     async loadRange(from, to) {
       const [vs, ds] = await Promise.all([

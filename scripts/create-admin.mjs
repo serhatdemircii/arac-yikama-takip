@@ -14,5 +14,6 @@ const projectId = process.env.GCLOUD_PROJECT ?? process.env.FIREBASE_PROJECT ?? 
 initializeApp(process.env.FIREBASE_AUTH_EMULATOR_HOST ? { projectId } : { credential: applicationDefault(), projectId });
 const user = await getAuth().createUser({ email, password, displayName: name });
 await getFirestore().doc(`users/${user.uid}`).set({ name, role: 'admin', fcmTokens: [] });
+await getFirestore().doc(`washers/${user.uid}`).set({ name, active: true });
 console.log(`Yetkili oluşturuldu: ${email} (${user.uid})`);
 process.exit(0);

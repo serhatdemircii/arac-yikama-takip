@@ -19,7 +19,10 @@ export async function createUserCore(auth: Auth, db: Firestore, callerUid: strin
   if (!input.name?.trim()) throw new HttpsError('invalid-argument', 'Ad gerekli.');
   try {
     const user = await auth.createUser({ email: input.email, password: input.password, displayName: input.name });
-    await db.doc(`users/${user.uid}`).set({ name: input.name.trim(), role: input.role, fcmTokens: [] });
+    const batch = db.batch();
+    batch.set(db.doc(`users/${user.uid}`), { name: input.name.trim(), role: input.role, fcmTokens: [] });
+    batch.set(db.doc(`washers/${user.uid}`), { name: input.name.trim(), active: true });
+    await batch.commit();
     return { uid: user.uid };
   } catch (e) {
     const code = (e as { code?: string }).code ?? '';

@@ -26,10 +26,19 @@ service cloud.firestore {
           && d.markedBy == request.auth.uid
           && d.markedAt == request.time
           && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-          && d.dayKey == int(d.date.replace('-', ''));
+          && d.dayKey == int(d.date.replace('-', ''))
+          && validWasher(d);
+      }
+      function validWasher(d) {
+        return !('washedBy' in d) || (d.washedBy is string && d.washedByName is string
+          && exists(/databases/$(database)/documents/washers/$(d.washedBy)));
       }
       allow create, update: if member() && validVisit(request.resource.data)
         && (isAdmin() || request.resource.data.dayKey == todayKey());
+      // yetkili yalnızca yıkayanı düzeltebilir
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['washedBy', 'washedByName'])
+        && validWasher(request.resource.data);
       allow delete: if isAdmin() || (member() && resource.data.dayKey == todayKey());
     }
 
@@ -44,6 +53,11 @@ service cloud.firestore {
       allow read: if member() && (request.auth.uid == uid || isAdmin());
       allow update: if member() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens']);
+      allow write: if isAdmin();
+    }
+
+    match /washers/{uid} {
+      allow read: if member();
       allow write: if isAdmin();
     }
 
