@@ -1,14 +1,14 @@
 import { initializeApp, type FirebaseOptions } from 'firebase/app';
 import { connectAuthEmulator, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
-  arrayUnion, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, onSnapshot, query,
+  arrayRemove, arrayUnion, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, onSnapshot, query,
   serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type Firestore,
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { dayKeyOf, DEFAULT_NOTIFY_TIME, reactivate } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit } from '@ayt/shared';
 import type { DataStore, Settings } from './store';
-import { enableFcmPush } from '../lib/push';
+import { enableFcmPush, rememberToken, savedToken } from '../lib/push';
 
 const toVisit = (d: Record<string, unknown>): Visit => ({
   date: d.date as string, dayKey: d.dayKey as number, plateNorm: d.plateNorm as string, markedBy: d.markedBy as string,
@@ -62,7 +62,14 @@ export function createFirebaseStore(config: FirebaseOptions, opts: { emulators?:
       try { await signInWithEmailAndPassword(auth, email, password); }
       catch { throw new Error('E-posta veya şifre hatalı.'); }
     },
-    signOut: () => signOut(auth),
+    async signOut() {
+      // bu cihazın jetonu çıkış yapan kullanıcıdan kaldırılır; sonra giren kişi onun bildirimlerini almaz
+      const token = savedToken();
+      const uid = auth.currentUser?.uid;
+      if (token && uid) await updateDoc(doc(db, 'users', uid), { fcmTokens: arrayRemove(token) }).catch(() => {});
+      rememberToken(null);
+      await signOut(auth);
+    },
 
     watchVehicles: (cb) => onSnapshot(collection(db, 'vehicles'), (s) => cb(s.docs.map((d) => d.data() as Vehicle))),
     saveVehicle: (v) => setDoc(doc(db, 'vehicles', v.plateNorm), v),
@@ -121,6 +128,15 @@ export function createFirebaseStore(config: FirebaseOptions, opts: { emulators?:
     async enablePush(uid) {
       const token = await enableFcmPush(app, opts.vapidKey);
       await updateDoc(doc(db, 'users', uid), { fcmTokens: arrayUnion(token) });
+    },
+    async refreshPush(uid) {
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      const old = savedToken();
+      const token = await enableFcmPush(app, opts.vapidKey, false);
+      if (token !== old || !old) {
+        await updateDoc(doc(db, 'users', uid), { fcmTokens: arrayUnion(token) });
+        if (old && old !== token) await updateDoc(doc(db, 'users', uid), { fcmTokens: arrayRemove(old) });
+      }
     },
   };
 }

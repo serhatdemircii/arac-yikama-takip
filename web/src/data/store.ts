@@ -37,6 +37,8 @@ export interface DataStore {
   setRole(uid: string, role: Role): Promise<void>;
 
   enablePush(uid: string): Promise<void>;
+  /** İzin zaten verilmişse jetonu sessizce yeniler (jetonlar zamanla değişir) */
+  refreshPush?(uid: string): Promise<void>;
   /** Yalnız demo: gün sonu bildirimini hemen üretir ve metnini döndürür */
   simulateEndOfDay?(): Promise<string>;
 }

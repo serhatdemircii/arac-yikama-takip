@@ -9,6 +9,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const store = useStore();
   const [state, setState] = useState<{ user: AppUser | null; loading: boolean }>({ user: null, loading: true });
   useEffect(() => store.onAuth((user) => setState({ user, loading: false })), [store]);
+  const uid = state.user?.uid;
+  const admin = state.user?.role === 'admin';
+  useEffect(() => {
+    if (uid && admin) store.refreshPush?.(uid).catch(() => {});
+  }, [store, uid, admin]);
   return <Ctx.Provider value={{ ...state, signOut: () => store.signOut() }}>{children}</Ctx.Provider>;
 }
 
