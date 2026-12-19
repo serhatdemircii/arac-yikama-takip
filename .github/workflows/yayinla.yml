@@ -1,0 +1,81 @@
+# GitHub → Actions → "Yayınla" → "Run workflow" ile uygulamayı Firebase'e yayınlar.
+# Gerekenler (depo → Settings → Secrets and variables → Actions → New repository secret):
+#   FIREBASE_SERVICE_ACCOUNT : Firebase hizmet hesabı JSON dosyasının tamamı
+#   ADMIN_PASSWORD           : yalnızca ilk yönetici oluşturulurken kullanılır
+name: Yayınla
+
+on:
+  workflow_dispatch:
+    inputs:
+      yonetici_eposta:
+        description: "İlk yöneticiyi oluştur: e-posta (yalnızca ilk kurulumda doldurun, sonra boş bırakın)"
+        required: false
+        default: ""
+      yonetici_ad:
+        description: "İlk yöneticinin adı soyadı"
+        required: false
+        default: ""
+
+concurrency:
+  group: yayinla
+  cancel-in-progress: false
+
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Ayarları kontrol et
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          test -n "$SA" || { echo "::error::FIREBASE_SERVICE_ACCOUNT gizli anahtarı eklenmemiş."; exit 1; }
+          grep -q '^VITE_FIREBASE_PROJECT_ID=.\+' web/.env.production || { echo "::error::web/.env.production içinde Firebase ayarları yok."; exit 1; }
+
+      - name: Kurulum
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Testler
+        run: npm run test:all
+
+      - name: Firebase'e yayınla
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          PROJECT=$(grep '^VITE_FIREBASE_PROJECT_ID=' web/.env.production | cut -d= -f2)
+          npm run build
+          npx firebase deploy --project "$PROJECT" --non-interactive --force
+          echo "### Uygulama yayında: https://$PROJECT.web.app" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: İlk yöneticiyi oluştur
+        if: ${{ inputs.yonetici_eposta != '' }}
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          EPOSTA: ${{ inputs.yonetici_eposta }}
+          AD: ${{ inputs.yonetici_ad }}
+        run: |
+          test -n "$ADMIN_PASSWORD" || { echo "::error::ADMIN_PASSWORD gizli anahtarı eklenmemiş."; exit 1; }
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          export GCLOUD_PROJECT=$(grep '^VITE_FIREBASE_PROJECT_ID=' web/.env.production | cut -d= -f2)
+          npm run create-admin -- "$EPOSTA" "$ADMIN_PASSWORD" "${AD:-Yönetici}"
+
+      - name: Gizli dosyayı sil
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
