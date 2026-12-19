@@ -5,6 +5,6 @@ import { createStore } from './data/createStore';
 import '@fontsource-variable/inter';
 import './styles.css';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode><App store={createStore()} /></StrictMode>,
-);
+createStore().then((store) => {
+  createRoot(document.getElementById('root')!).render(<StrictMode><App store={store} /></StrictMode>);
+});

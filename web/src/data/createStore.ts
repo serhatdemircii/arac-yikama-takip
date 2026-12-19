@@ -2,8 +2,16 @@ import type { DataStore } from './store';
 import { createDemoStore } from './demoStore';
 import { createFirebaseStore } from './firebaseStore';
 
-export function createStore(): DataStore {
+/** Tablet (tek cihaz, internetsiz) derlemesi: VITE_LOCAL=1 */
+export const IS_LOCAL = import.meta.env.VITE_LOCAL === '1';
+
+export async function createStore(): Promise<DataStore> {
   const env = import.meta.env;
+  if (IS_LOCAL) {
+    const { createLocalStore } = await import('./localStore');
+    const { devicePersist } = await import('../lib/native');
+    return createLocalStore({ persist: await devicePersist() });
+  }
   if (env.VITE_DEMO === '1' || !env.VITE_FIREBASE_API_KEY) return createDemoStore();
   return createFirebaseStore({
     apiKey: env.VITE_FIREBASE_API_KEY,

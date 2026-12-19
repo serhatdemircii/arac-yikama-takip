@@ -7,9 +7,11 @@ export interface Settings { notifyTime: string }
 export interface NewUserInput { email: string; password: string; name: string; role: Role }
 export type PushSupport = 'ok' | 'needs_install' | 'unsupported' | 'denied';
 
-/** Uygulamanın veri katmanı. Firebase (gerçek) ve demo (tarayıcıda) uygulamaları var. */
+export interface LocalState { currentWasher: string | null; lastBackupAt: string | null }
+
+/** Uygulamanın veri katmanı: Firebase (çok cihaz), yerel (tek cihaz / tablet) ve demo. */
 export interface DataStore {
-  readonly kind: 'firebase' | 'demo';
+  readonly kind: 'firebase' | 'demo' | 'local';
   now(): Date;
 
   onAuth(cb: (u: AppUser | null) => void): Unsub;
@@ -48,4 +50,22 @@ export interface DataStore {
   refreshPush?(uid: string): Promise<void>;
   /** Yalnız demo: gün sonu bildirimini hemen üretir ve metnini döndürür */
   simulateEndOfDay?(): Promise<string>;
+
+  // --- Yalnız yerel (tek cihaz) sürüm ---
+  /** Yönetici PIN'i belirlenmiş mi (belirlenmemişse ilk kurulum ekranı açılır) */
+  hasPin?(): boolean;
+  /** PIN'i belirler/değiştirir (4 rakam) ve yönetici kilidini açar */
+  setPin?(pin: string): Promise<void>;
+  unlock?(pin: string): Promise<boolean>;
+  lock?(): void;
+  /** Personel ekler (uid yoksa) ya da günceller */
+  saveWasher?(w: { uid?: string; name: string; active: boolean }): Promise<Washer>;
+  setCurrentWasher?(uid: string | null): void;
+  watchLocal?(cb: (s: LocalState) => void): Unsub;
+  /** Tüm veriyi (PIN hariç) tek bir metin olarak verir ve yedek tarihini kaydeder */
+  exportBackup?(): string;
+  /** Yedeği yükler; mevcut verinin yerini alır. Yönetici kilidi açık olmalı. */
+  importBackup?(json: string): Promise<void>;
+  /** Gün sonu bildirim planı için ham veri (cihaz bildirimi) */
+  snapshot?(): { vehicles: Vehicle[]; visits: Visit[]; holidays: string[]; settings: Settings };
 }
