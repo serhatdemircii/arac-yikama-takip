@@ -2,9 +2,11 @@
 
 Araçlarınızı plakasıyla kaydedin, yıkama günü gelenleri işaretleyin; gün sonunda **gelmeyen araçlar** yetkilinin telefonuna bildirim olarak gitsin, haftalık/aylık raporları görün.
 
+- **Kamerayla kayıt** — Personel **Çek** düğmesine basıp plakanın fotoğrafını çeker; uygulama plakayı okur, kartta araç sahibini gösterir, **Geldi olarak işaretle** ile kaydeder. Okuma hatalıysa en yakın plakayı önerir ya da elle düzeltilir. **Fotoğraf hiçbir yerde saklanmaz**; yalnızca okunan plaka yazısı kullanılır.
+- **Yıkayan personel** — Her kayıtta aracı kimin yıkadığı tutulur (varsayılan: giriş yapan personel, kartta değiştirilebilir; yetkili gün detayında düzeltebilir).
 - **Bugün** — plakayı yazın (ör. `34abc`), öneriden seçin ya da Enter'a basın → "Geldi". Üstte `70 / 100 geldi` sayacı, altta gelmeyenler listesi (telefonla arama düğmesiyle).
 - **Araçlar** — plaka, sahibi, telefon, yıkama günü (haftada birden fazla olabilir). Excel'den toplu yükleme (şablon uygulamada indirilebilir).
-- **Raporlar** (yetkili) — günlük özet, araç bazında gelme oranı, kişiye göre toplam, sık aksatanlar. Excel indir, yazdır/PDF.
+- **Raporlar** (yetkili) — günlük özet, araç bazında gelme oranı, kişiye göre toplam, sık aksatanlar, **personel** (kim kaç araç yıkadı, günlük ortalama, en yoğun gün). Excel indir, yazdır/PDF.
 - **Ayarlar** (yetkili) — gün sonu bildirim saati (varsayılan 18:00), tatil günleri, kullanıcılar ve roller, bu cihazda bildirimleri açma.
 - **Roller** — *Personel* giriş yapar ve araç işaretler (yalnızca bugünü). *Yetkili* her şeyi yapar, geçmiş günleri düzeltebilir, bildirim alır.
 
@@ -12,7 +14,7 @@ Telefona uygulama mağazası olmadan kurulur: Android'de Chrome → ⋮ → **An
 
 ## Demo
 
-Firebase ayarı olmadan çalıştırıldığında uygulama **demo modunda** açılır: 100 örnek araç ve 9 haftalık geçmiş kayıt tarayıcıda oluşturulur, "Yetkili olarak gir" / "Personel olarak gir" düğmeleriyle girilir. Ayarlar'daki **Gün sonu bildirimini şimdi dene** düğmesi bildirimi hemen gösterir.
+Firebase ayarı olmadan çalıştırıldığında uygulama **demo modunda** açılır (demo'da plaka okuma tarayıcının içinde yapılır): 100 örnek araç ve 9 haftalık geçmiş kayıt tarayıcıda oluşturulur, "Yetkili olarak gir" / "Personel olarak gir" düğmeleriyle girilir. Ayarlar'daki **Gün sonu bildirimini şimdi dene** düğmesi bildirimi hemen gösterir.
 
 ```
 npm install
@@ -25,6 +27,7 @@ npx -w web vite preview   # http://localhost:4173
 1. **Firebase projesi** — <https://console.firebase.google.com> → Proje ekle. Proje ayarlarında konum olarak Avrupa'yı (ör. `eur3`) seçin.
 2. **Blaze planı** — Gün sonu bildirimi zamanlanmış bir fonksiyonla çalışır; bunun için "Kullandıkça öde" planı gerekir. 100 araçlık kullanım ücretsiz kotanın içinde kalır; bütçe uyarısı (ör. 1 $) koymanız önerilir.
 3. **Hizmetleri açın** — Authentication → E-posta/Şifre; Firestore Database (üretim modu, `eur3`); Cloud Messaging.
+   Kamerayla plaka okuma için Google Cloud konsolunda aynı projede **Cloud Vision API**'yi etkinleştirin (APIs & Services → Library → "Cloud Vision API" → Enable). Ayda ilk 1000 okuma ücretsizdir, sonrası her 1000 okuma için ~1,5 $; günde ~100 okuma ayda ~3000 eder, yani ayda yaklaşık 3 $.
 4. **Web uygulaması ekleyin** — Proje ayarları → Uygulama ekle → Web. Verilen değerleri `web/.env.example`'ı `web/.env` olarak kopyalayıp doldurun. Cloud Messaging → Web Push sertifikaları → **Anahtar çifti oluştur** → `VITE_FIREBASE_VAPID_KEY`.
 5. **Proje kimliği** — `.firebaserc` içindeki `arac-yikama-takip` değerini kendi proje kimliğinizle değiştirin.
 6. **Yayınlayın**

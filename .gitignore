@@ -1,9 +1,9 @@
 node_modules/
 dist/
-lib/
+functions/lib/
 .superpowers/
 *.log
 .env
 .env.local
 .firebase/
-public/ocr/
+web/public/ocr/
