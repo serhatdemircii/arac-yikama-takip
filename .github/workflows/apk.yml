@@ -68,6 +68,7 @@ jobs:
           export ANDROID_KEYSTORE_PASSWORD="$(grep '^KEYSTORE_PASSWORD=' "$RUNNER_TEMP/ks.env" | cut -d= -f2)"
           # Her derlemede büyüyen sürüm numarası: 2026-01-01'den beri geçen dakika (iş akışı yeniden adlansa da bozulmaz)
           export VERSION_CODE="$(( ($(date -u +%s) - 1767225600) / 60 ))"
+          export VERSION_NAME="$(TZ=Europe/Istanbul date +%Y.%m.%d-%H%M)"
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/YikamaTakip.apk"
           ls -la "$GITHUB_WORKSPACE/YikamaTakip.apk"
@@ -83,7 +84,7 @@ jobs:
             echo "::error::İmza değişti ($OLD → ${{ steps.key.outputs.cert }}). ANDROID_SIGNING_SEED değiştirilmiş olabilir; APK yayınlanmadı."
             exit 1
           fi
-          NOTES="Sürüm 1.${{ github.run_number }} ($(date -u +%Y-%m-%d)). Tablete kurmak için aşağıdaki YikamaTakip.apk dosyasını indirin. İmza: ${{ steps.key.outputs.cert }}"
+          NOTES="Sürüm $(TZ=Europe/Istanbul date +%Y.%m.%d-%H%M). Tablete kurmak için aşağıdaki YikamaTakip.apk dosyasını indirin. İmza: ${{ steps.key.outputs.cert }}"
           gh release view tablet-son >/dev/null 2>&1 || gh release create tablet-son --target "${{ github.sha }}" --title "Tablet uygulaması (APK)" --notes "$NOTES"
           gh release edit tablet-son --notes "$NOTES"
           gh release upload tablet-son YikamaTakip.apk --clobber
