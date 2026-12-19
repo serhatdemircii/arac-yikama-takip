@@ -16,6 +16,8 @@ import { Icon } from './Icon';
 import { ConfirmProvider, useConfirm } from './Confirm';
 import { Setup } from './pages/Setup';
 import { PinSheet } from './pages/PinSheet';
+import { holdLock, lockOnHide, releaseLock } from './lib/lockHold';
+import { useLocal } from './data/StoreContext';
 
 function useNotificationClicks() {
   const navigate = useNavigate();
@@ -85,9 +87,15 @@ function AdminLock({ admin }: { admin: boolean }) {
   const store = useStore();
   const [asking, setAsking] = useState(false);
   useEffect(() => {
-    const onHide = () => { if (document.visibilityState === 'hidden') store.lock?.(); };
-    document.addEventListener('visibilitychange', onHide);
-    return () => document.removeEventListener('visibilitychange', onHide);
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') lockOnHide(store.lock);
+      else releaseLock();
+    };
+    // Dosya seçici açılırken uygulama arka plana geçmiş sayılır: o an kilitlenmesin
+    const onClick = (e: MouseEvent) => { if (e.target instanceof HTMLInputElement && e.target.type === 'file') holdLock(); };
+    document.addEventListener('visibilitychange', onVis);
+    document.addEventListener('click', onClick, true);
+    return () => { document.removeEventListener('visibilitychange', onVis); document.removeEventListener('click', onClick, true); };
   }, [store]);
   return (
     <>
@@ -103,8 +111,15 @@ function AdminLock({ admin }: { admin: boolean }) {
 function LocalGate({ children }: { children: ReactNode }) {
   const store = useStore();
   useAuth(); // PIN belirlenince yeniden çizilsin
-  if (store.kind === 'local' && !store.hasPin?.()) return <Setup />;
-  return <>{children}</>;
+  if (store.kind !== 'local') return <>{children}</>;
+  return <><DataProblem />{store.hasPin?.() ? children : <Setup />}</>;
+}
+
+/** Veri okunamadı / kaydedilemedi uyarısı (tablet) */
+function DataProblem() {
+  const local = useLocal();
+  if (!local?.problem) return null;
+  return <p className="notice danger-notice" role="alert">{local.problem}</p>;
 }
 
 function Router({ children }: { children: ReactNode }) {

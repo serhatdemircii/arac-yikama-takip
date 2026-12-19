@@ -116,4 +116,25 @@ describe('yerel (tek cihaz) veri katmanı', () => {
     s.lock!();
     await expect(s.importBackup!(backup)).rejects.toThrow('Yönetici');
   });
+
+  it('bozuk veri dosyası: boş açılır, bozuk dosya ayrıca saklanır ve uyarı verilir', async () => {
+    const quarantined: string[] = [];
+    const p = { ...memoryPersist('{"vehicles": [ yarım'), async quarantine(raw: string) { quarantined.push(raw); } };
+    const s = await createLocalStore({ persist: p, clock: () => NOW });
+    expect(quarantined).toEqual(['{"vehicles": [ yarım']);
+    expect(last<{ problem: string | null }>((cb) => s.watchLocal!(cb)).problem).toMatch(/okunamadı/);
+  });
+
+  it('kayıt başarısız olursa işlem hata verir ve uyarı gösterilir; sonraki kayıt yine denenir', async () => {
+    let fail = true;
+    const p = memoryPersist();
+    const persist = { load: p.load, async save(d: string) { if (fail) throw new Error('disk dolu'); p.data = d; } };
+    const s = await createLocalStore({ persist, clock: () => NOW });
+    await expect(s.saveVehicle(car)).rejects.toThrow();
+    expect(last<{ problem: string | null }>((cb) => s.watchLocal!(cb)).problem).toMatch(/kaydedilemedi/);
+    fail = false;
+    await s.saveWasher!({ name: 'Mehmet', active: true });
+    expect(p.data).toContain('34ABC123');
+    expect(last<{ problem: string | null }>((cb) => s.watchLocal!(cb)).problem).toBeNull();
+  });
 });

@@ -3,7 +3,12 @@ import type { DayInfo, Vehicle, Visit, Washer } from '@ayt/shared';
 import type { AppUser, DataStore, LocalState, Settings, Unsub } from './store';
 
 /** Verinin cihazda nerede durduğu (tablette uygulama klasöründe bir dosya, tarayıcıda localStorage). */
-export interface Persist { load(): Promise<string | null>; save(data: string): Promise<void> }
+export interface Persist {
+  load(): Promise<string | null>;
+  save(data: string): Promise<void>;
+  /** Okunamayan veri dosyasının bir kopyasını ayrı saklar (üzerine yazılıp kaybolmasın) */
+  quarantine?(raw: string, now: Date): Promise<void>;
+}
 
 export function memoryPersist(initial: string | null = null): Persist & { data: string | null } {
   const p = {
@@ -63,19 +68,32 @@ export async function createLocalStore(opts: {
 }): Promise<DataStore> {
   const clock = opts.clock ?? (() => new Date());
   let state: State = empty();
-  try {
-    const raw = await opts.persist.load();
-    if (raw) { const parsed = JSON.parse(raw) as State; if (isData(parsed)) state = { ...empty(), ...parsed }; }
-  } catch { /* okunamayan veri: boş başlanır, dosya üzerine yazılmadan önce yedek uyarısı yok */ }
+  /** Kullanıcıya gösterilecek veri sorunu (okunamayan dosya, kaydedilemeyen değişiklik) */
+  let problem: string | null = null;
+  const raw = await opts.persist.load().catch(() => null);
+  if (raw) {
+    let parsed: unknown = null;
+    try { parsed = JSON.parse(raw); } catch { /* aşağıda bozuk sayılır */ }
+    if (isData(parsed)) state = { ...empty(), ...(parsed as State) };
+    else {
+      await opts.persist.quarantine?.(raw, clock()).catch((e) => console.error('Bozuk veri saklanamadı', e));
+      problem = 'Kayıtlı veri okunamadı. Bozuk dosya ayrıca saklandı; son yedeğinizi Ayarlar → Yedek bölümünden yükleyin.';
+    }
+  }
   let unlocked = false;
   const listeners = new Set<() => void>();
-  let saving = Promise.resolve();
+  let saving: Promise<void> = Promise.resolve();
   const notify = () => listeners.forEach((l) => l());
+  const SAVE_FAILED = 'Son değişiklik kaydedilemedi. Tableti yeniden başlatıp tekrar deneyin; sorun sürerse yedek alın.';
   const save = () => {
     const snapshot = JSON.stringify(state);
-    saving = saving.then(() => opts.persist.save(snapshot)).catch((e) => console.error('Veri kaydedilemedi', e));
+    const attempt = saving.catch(() => {}).then(() => opts.persist.save(snapshot));
+    saving = attempt;
     notify();
-    return saving;
+    return attempt.then(
+      () => { if (problem === SAVE_FAILED) { problem = null; notify(); } },
+      (e) => { console.error('Veri kaydedilemedi', e); problem = SAVE_FAILED; notify(); throw new Error(SAVE_FAILED); },
+    );
   };
   const watch = <T,>(get: () => T, cb: (v: T) => void): Unsub => {
     const l = () => cb(get());
@@ -179,13 +197,13 @@ export async function createLocalStore(opts: {
       await save();
       return saved;
     },
-    setCurrentWasher(uid) { state.currentWasher = uid; save(); },
-    watchLocal: (cb) => watch((): LocalState => ({ currentWasher: state.currentWasher, lastBackupAt: state.lastBackupAt }), cb),
+    setCurrentWasher(uid) { state.currentWasher = uid; void save().catch(() => {}); },
+    watchLocal: (cb) => watch((): LocalState => ({ currentWasher: state.currentWasher, lastBackupAt: state.lastBackupAt, problem }), cb),
     exportBackup() {
       const { vehicles, visits, holidays, settings, washers } = state;
       const text = JSON.stringify({ app: BACKUP_APP, version: 1, exportedAt: clock().toISOString(), data: { vehicles, visits, holidays, settings, washers } });
       state.lastBackupAt = clock().toISOString();
-      save();
+      void save().catch(() => {});
       return text;
     },
     async importBackup(json) {

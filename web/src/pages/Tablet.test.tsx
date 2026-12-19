@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Vehicle, Visit, Washer } from '@ayt/shared';
 import { App } from '../App';
 import { createLocalStore, memoryPersist } from '../data/localStore';
 import type { DataStore } from '../data/store';
 import { TEST_NOW } from '../test-utils';
+import { holdLock } from '../lib/lockHold';
 
 const car: Vehicle = {
   plateNorm: '34ABC123', plate: '34 ABC 123', ownerName: 'Ayşe', ownerPhone: '', note: '',
@@ -16,8 +17,8 @@ function last<T>(watch: (cb: (v: T) => void) => () => void): T {
   let got!: T; watch((v) => { got = v; })(); return got;
 }
 
-async function tablet(prepare?: (s: DataStore) => Promise<void>) {
-  const store = await createLocalStore({ persist: memoryPersist(), clock: () => TEST_NOW, ocr: async () => '' });
+async function tablet(prepare?: (s: DataStore) => Promise<void>, persist = memoryPersist()) {
+  const store = await createLocalStore({ persist, clock: () => TEST_NOW, ocr: async () => '' });
   if (prepare) await prepare(store);
   render(<App store={store} />);
   return { store, user: userEvent.setup() };
@@ -88,5 +89,42 @@ describe('Tablet sürümü', () => {
   it('hiç yedek alınmadıysa Bugün ekranında hatırlatır', async () => {
     await tablet(async (s) => { await s.setPin!('2468'); await s.saveVehicle(car); s.lock!(); });
     expect(await screen.findByText(/Henüz yedek alınmadı/)).toBeInTheDocument();
+  });
+
+  it('veri dosyası okunamadıysa kurulum ekranında açık bir uyarı görünür', async () => {
+    await tablet(undefined, memoryPersist('{"vehicles": [ yarım'));
+    expect(await screen.findByRole('heading', { name: 'Kurulum' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/okunamadı/);
+  });
+
+  it('dosya seçici / paylaş menüsü açılırken yönetici kilitlenmez; normal arka plana geçişte kilitlenir', async () => {
+    await tablet(async (s) => { await s.setPin!('2468'); });
+    expect(await screen.findByRole('link', { name: /Raporlar/ })).toBeInTheDocument();
+    const setVis = (v: 'hidden' | 'visible') => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    };
+    holdLock();
+    setVis('hidden');
+    setVis('visible');
+    expect(screen.getByRole('link', { name: /Raporlar/ })).toBeInTheDocument();
+    setVis('hidden');
+    expect(screen.queryByRole('link', { name: /Raporlar/ })).toBeNull();
+    setVis('visible');
+  });
+
+  it('PIN değiştirirken yeni PIN iki kez yazılır; uyuşmazsa PIN değişmez', async () => {
+    const { store, user } = await tablet(async (s) => { await s.setPin!('2468'); });
+    await user.click(await screen.findByRole('link', { name: /Ayarlar/ }));
+    await user.type(await screen.findByLabelText('Yeni PIN (4 rakam)'), '1357');
+    await user.type(screen.getByLabelText('Yeni PIN tekrar'), '1358');
+    await user.click(screen.getByRole('button', { name: "PIN'i değiştir" }));
+    expect(await screen.findByText("PIN'ler aynı değil.")).toBeInTheDocument();
+    expect(await store.unlock!('2468')).toBe(true);
+    await user.clear(screen.getByLabelText('Yeni PIN tekrar'));
+    await user.type(screen.getByLabelText('Yeni PIN tekrar'), '1357');
+    await user.click(screen.getByRole('button', { name: "PIN'i değiştir" }));
+    expect(await screen.findByText('PIN değiştirildi.')).toBeInTheDocument();
+    expect(await store.unlock!('1357')).toBe(true);
   });
 });

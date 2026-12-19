@@ -13,6 +13,8 @@ export function LocalSettings({ onToast }: { onToast: (t: string) => void }) {
   const ask = useConfirm();
   const [name, setName] = useState('');
   const [pin, setPin] = useState('');
+  const [pin2, setPin2] = useState('');
+  const [pinError, setPinError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function add(e: FormEvent) {
@@ -45,8 +47,10 @@ export function LocalSettings({ onToast }: { onToast: (t: string) => void }) {
 
   async function changePin(e: FormEvent) {
     e.preventDefault();
-    try { await store.setPin!(pin); setPin(''); onToast('PIN değiştirildi.'); }
-    catch (err) { onToast((err as Error).message); }
+    if (pin !== pin2) { setPinError("PIN'ler aynı değil."); return; }
+    setPinError('');
+    try { await store.setPin!(pin); setPin(''); setPin2(''); onToast('PIN değiştirildi.'); }
+    catch (err) { setPinError((err as Error).message); }
   }
 
   return (
@@ -91,8 +95,12 @@ export function LocalSettings({ onToast }: { onToast: (t: string) => void }) {
           <label style={{ flex: 1, margin: 0 }}>Yeni PIN (4 rakam)
             <input type="password" inputMode="numeric" maxLength={4} autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
           </label>
+          <label style={{ flex: 1, margin: 0 }}>Yeni PIN tekrar
+            <input type="password" inputMode="numeric" maxLength={4} autoComplete="off" value={pin2} onChange={(e) => setPin2(e.target.value)} />
+          </label>
           <button className="btn">PIN'i değiştir</button>
         </form>
+        {pinError && <p className="error" role="alert">{pinError}</p>}
       </div>
     </>
   );

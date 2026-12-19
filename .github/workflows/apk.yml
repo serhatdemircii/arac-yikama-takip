@@ -6,7 +6,6 @@ name: APK oluştur
 on:
   workflow_dispatch:
   push:
-    branches: [claude/determined-pascal-pzs86n]
     paths: ['web/**', 'shared/**', 'scripts/android-keystore.py', '.github/workflows/apk.yml', 'package-lock.json']
 
 permissions:
@@ -46,14 +45,18 @@ jobs:
         id: key
         env:
           SEED: ${{ secrets.ANDROID_SIGNING_SEED }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           if [ -z "$SEED" ]; then
             echo "::warning::ANDROID_SIGNING_SEED gizlisi yok: APK deneme anahtarıyla derlenir ve yayınlanmaz."
             SEED=gecici-deneme-anahtari; echo "publish=false" >> "$GITHUB_OUTPUT"
-          else
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Ana dal dışında derleme: APK yayınlanmaz."; echo "publish=false" >> "$GITHUB_OUTPUT"
           fi
-          pip install --quiet cryptography
+          # Sürüm sabit: anahtar dosyasının biçimi değişmesin (imza değişirse güncelleme kurulamaz)
+          pip install --quiet cryptography==50.0.1
           ANDROID_SIGNING_SEED="$SEED" python3 scripts/android-keystore.py "$RUNNER_TEMP/ks.p12" > "$RUNNER_TEMP/ks.env"
           echo "::add-mask::$(grep '^KEYSTORE_PASSWORD=' "$RUNNER_TEMP/ks.env" | cut -d= -f2)"
           echo "cert=$(grep '^CERT_SHA256=' "$RUNNER_TEMP/ks.env" | cut -d= -f2)" >> "$GITHUB_OUTPUT"
@@ -63,7 +66,8 @@ jobs:
         run: |
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/ks.p12"
           export ANDROID_KEYSTORE_PASSWORD="$(grep '^KEYSTORE_PASSWORD=' "$RUNNER_TEMP/ks.env" | cut -d= -f2)"
-          export VERSION_CODE="${{ github.run_number }}"
+          # Her derlemede büyüyen sürüm numarası: 2026-01-01'den beri geçen dakika (iş akışı yeniden adlansa da bozulmaz)
+          export VERSION_CODE="$(( ($(date -u +%s) - 1767225600) / 60 ))"
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/YikamaTakip.apk"
           ls -la "$GITHUB_WORKSPACE/YikamaTakip.apk"
@@ -73,6 +77,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Güvenlik: imza önceki sürümle aynı değilse yayınlama (aksi halde tablete güncelleme kurulamaz)
+          OLD=$(gh release view tablet-son --json body --jq .body 2>/dev/null | sed -n 's/.*İmza: \([0-9a-f:]*\).*/\1/p' || true)
+          if [ -n "$OLD" ] && [ "$OLD" != "${{ steps.key.outputs.cert }}" ]; then
+            echo "::error::İmza değişti ($OLD → ${{ steps.key.outputs.cert }}). ANDROID_SIGNING_SEED değiştirilmiş olabilir; APK yayınlanmadı."
+            exit 1
+          fi
           NOTES="Sürüm 1.${{ github.run_number }} ($(date -u +%Y-%m-%d)). Tablete kurmak için aşağıdaki YikamaTakip.apk dosyasını indirin. İmza: ${{ steps.key.outputs.cert }}"
           gh release view tablet-son >/dev/null 2>&1 || gh release create tablet-son --target "${{ github.sha }}" --title "Tablet uygulaması (APK)" --notes "$NOTES"
           gh release edit tablet-son --notes "$NOTES"

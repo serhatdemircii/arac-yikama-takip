@@ -3,27 +3,27 @@ import { Capacitor } from '@capacitor/core';
 import { NOTIFY_TITLE, planEndOfDay } from '@ayt/shared';
 import type { Vehicle, Visit } from '@ayt/shared';
 import { localStoragePersist, type Persist } from '../data/localStore';
+import { filePersist } from './filePersist';
+import { holdLock, lockOnHide, releaseLock } from './lockHold';
 import type { Settings } from '../data/store';
 
 export const isNative = (): boolean => Capacitor.isNativePlatform();
 
-const DATA_FILE = 'veri.json';
 
 /** Verinin cihazda tutulduğu yer: tablette uygulamanın kendi klasöründe bir dosya; tarayıcıda localStorage. */
 export async function devicePersist(): Promise<Persist> {
   if (!isNative()) return localStoragePersist();
   const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
-  return {
-    async load() {
-      try {
-        const r = await Filesystem.readFile({ path: DATA_FILE, directory: Directory.Data, encoding: Encoding.UTF8 });
-        return typeof r.data === 'string' ? r.data : await r.data.text();
-      } catch { return null; } // ilk açılış: dosya yok
+  const at = { directory: Directory.Data };
+  return filePersist({
+    async read(path) {
+      const r = await Filesystem.readFile({ path, ...at, encoding: Encoding.UTF8 });
+      return typeof r.data === 'string' ? r.data : await r.data.text();
     },
-    async save(data) {
-      await Filesystem.writeFile({ path: DATA_FILE, directory: Directory.Data, encoding: Encoding.UTF8, data });
-    },
-  };
+    async write(path, data) { await Filesystem.writeFile({ path, ...at, encoding: Encoding.UTF8, data }); },
+    async remove(path) { await Filesystem.deleteFile({ path, ...at }); },
+    async rename(from, to) { await Filesystem.rename({ from, to, directory: Directory.Data, toDirectory: Directory.Data }); },
+  });
 }
 
 function blobToBase64(blob: Blob): Promise<string> {
@@ -42,6 +42,7 @@ export async function shareFile(name: string, blob: Blob): Promise<boolean> {
   const { Share } = await import('@capacitor/share');
   const { uri } = await Filesystem.writeFile({ path: name, directory: Directory.Cache, data: await blobToBase64(blob) });
   try {
+    holdLock(); // paylaş menüsü açılırken kilitlenmesin
     await Share.share({ title: name, files: [uri] });
   } catch (e) {
     if (!/cancel/i.test(String((e as Error)?.message ?? e))) throw e; // kullanıcı paylaşmaktan vazgeçti
@@ -110,7 +111,7 @@ export async function startDevice(opts: {
     if (url?.startsWith('/')) opts.navigate(url);
   });
   const back = await App.addListener('backButton', ({ canGoBack }) => { if (canGoBack) window.history.back(); else App.exitApp(); });
-  const pause = await App.addListener('pause', () => opts.lock());
-  const resume = await App.addListener('resume', sync); // gün değişmiş olabilir
+  const pause = await App.addListener('pause', () => lockOnHide(opts.lock));
+  const resume = await App.addListener('resume', () => { releaseLock(); sync(); }); // gün değişmiş olabilir
   return () => { clearTimeout(timer); unsub(); tap.remove(); back.remove(); pause.remove(); resume.remove(); };
 }

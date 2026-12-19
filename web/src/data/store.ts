@@ -7,7 +7,7 @@ export interface Settings { notifyTime: string }
 export interface NewUserInput { email: string; password: string; name: string; role: Role }
 export type PushSupport = 'ok' | 'needs_install' | 'unsupported' | 'denied';
 
-export interface LocalState { currentWasher: string | null; lastBackupAt: string | null }
+export interface LocalState { currentWasher: string | null; lastBackupAt: string | null; problem: string | null }
 
 /** Uygulamanın veri katmanı: Firebase (çok cihaz), yerel (tek cihaz / tablet) ve demo. */
 export interface DataStore {
