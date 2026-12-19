@@ -1,0 +1,186 @@
+import {
+  addDays, dayKeyOf, formatPlate, istanbulDate, notificationBody, NOTIFY_TITLE, summarizeDay, weekdayOf,
+} from '@ayt/shared';
+import type { DayInfo, Role, Vehicle, Visit, Weekday } from '@ayt/shared';
+import type { AppUser, DataStore, Settings, Unsub } from './store';
+
+const KEY = 'ayt-demo-v1';
+
+interface DemoState {
+  vehicles: Vehicle[];
+  visits: { date: string; plateNorm: string; markedAt: string; markedBy: string }[];
+  holidays: string[];
+  settings: Settings;
+  users: AppUser[];
+  currentUid: string | null;
+}
+
+const FIRST = ['Ahmet', 'Mehmet', 'Ayşe', 'Fatma', 'Mustafa', 'Emine', 'Ali', 'Zeynep', 'Hüseyin', 'Elif',
+  'Hasan', 'Merve', 'İbrahim', 'Esra', 'Murat', 'Selin', 'Emre', 'Derya', 'Burak', 'Gül'];
+const LAST = ['Yılmaz', 'Kaya', 'Demir', 'Şahin', 'Çelik', 'Yıldız', 'Öztürk', 'Aydın', 'Arslan', 'Doğan'];
+const PROVINCES = ['34', '06', '35', '16', '07', '41', '01', '42'];
+const LETTERS = 'ABCDEFGHJKLMNPRSTUVYZ';
+
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function seed(now: Date): DemoState {
+  const r = rng(20261219);
+  const pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)];
+  const today = istanbulDate(now);
+  const mainDay = weekdayOf(today);
+  const created = addDays(today, -63);
+  const owners = Array.from({ length: 70 }, () => ({
+    name: `${pick(FIRST)} ${pick(LAST)}`,
+    phone: `05${30 + Math.floor(r() * 20)}${String(Math.floor(r() * 1e7)).padStart(7, '0')}`,
+  }));
+  const vehicles: Vehicle[] = [];
+  const used = new Set<string>();
+  while (vehicles.length < 100) {
+    const letters = Array.from({ length: 1 + Math.floor(r() * 3) }, () => pick([...LETTERS])).join('');
+    const digits = String(Math.floor(r() * (letters.length === 3 ? 1000 : 10000))).padStart(letters.length === 3 ? 3 : 4, '0');
+    const plateNorm = `${pick(PROVINCES)}${letters}${digits}`;
+    if (used.has(plateNorm)) continue;
+    used.add(plateNorm);
+    const owner = owners[vehicles.length % owners.length];
+    const washDays: Weekday[] = [mainDay];
+    if (r() < 0.2) washDays.push(((mainDay + 3) % 7) as Weekday);
+    vehicles.push({
+      plateNorm, plate: formatPlate(plateNorm), ownerName: owner.name, ownerPhone: owner.phone,
+      washDays: washDays.sort(), note: '', active: true, createdDate: created, deactivatedDate: null,
+    });
+  }
+  // her aracın bir "düzen" olasılığı: çoğu düzenli, bazıları sık aksatır
+  const reliability = new Map(vehicles.map((v) => [v.plateNorm, r() < 0.15 ? 0.35 : 0.85 + r() * 0.15]));
+  const visits: DemoState['visits'] = [];
+  for (let d = created; d < today; d = addDays(d, 1)) {
+    for (const v of vehicles) {
+      if (!v.washDays.includes(weekdayOf(d))) continue;
+      if (r() < reliability.get(v.plateNorm)!) {
+        visits.push({ date: d, plateNorm: v.plateNorm, markedAt: `${d}T10:00:00+03:00`, markedBy: 'demo-staff' });
+      }
+    }
+  }
+  // bugün: ilk 70 araç gelmiş
+  vehicles.slice(0, 70).forEach((v) =>
+    visits.push({ date: today, plateNorm: v.plateNorm, markedAt: now.toISOString(), markedBy: 'demo-staff' }));
+  return {
+    vehicles, visits, holidays: [], settings: { notifyTime: '18:00' }, currentUid: null,
+    users: [
+      { uid: 'demo-admin', name: 'Demo Yetkili', role: 'admin', email: 'yetkili' },
+      { uid: 'demo-staff', name: 'Demo Personel', role: 'staff', email: 'personel' },
+    ],
+  };
+}
+
+export function createDemoStore(clock: () => Date = () => new Date()): DataStore & { reset(): void } {
+  let state: DemoState;
+  try {
+    const raw = localStorage.getItem(KEY);
+    state = raw ? (JSON.parse(raw) as DemoState) : seed(clock());
+  } catch {
+    state = seed(clock());
+  }
+  const listeners = new Set<() => void>();
+  const save = () => {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    listeners.forEach((l) => l());
+  };
+  const watch = <T,>(get: () => T, cb: (v: T) => void): Unsub => {
+    const l = () => cb(get());
+    listeners.add(l);
+    l();
+    return () => { listeners.delete(l); };
+  };
+  const me = () => state.users.find((u) => u.uid === state.currentUid) ?? null;
+  const toVisit = (v: DemoState['visits'][number]): Visit =>
+    ({ date: v.date, dayKey: dayKeyOf(v.date), plateNorm: v.plateNorm, markedAt: new Date(v.markedAt), markedBy: v.markedBy });
+  const dayInfo = (date: string): DayInfo => ({ date, holiday: state.holidays.includes(date) });
+
+  return {
+    kind: 'demo',
+    now: clock,
+    reset() { localStorage.removeItem(KEY); state = seed(clock()); save(); },
+
+    onAuth: (cb) => watch(me, cb),
+    async signIn(email) {
+      const key = email.trim().toLocaleLowerCase('tr-TR');
+      const u = state.users.find((x) => x.email?.toLocaleLowerCase('tr-TR') === key);
+      if (!u) throw new Error('E-posta veya şifre hatalı.');
+      state.currentUid = u.uid; save();
+    },
+    async signOut() { state.currentUid = null; save(); },
+
+    watchVehicles: (cb) => watch(() => [...state.vehicles], cb),
+    async saveVehicle(v) {
+      state.vehicles = [...state.vehicles.filter((x) => x.plateNorm !== v.plateNorm), v]; save();
+    },
+    async deactivateVehicle(plateNorm, today) {
+      state.vehicles = state.vehicles.map((v) => v.plateNorm === plateNorm ? { ...v, active: false, deactivatedDate: today } : v); save();
+    },
+    async reactivateVehicle(plateNorm) {
+      state.vehicles = state.vehicles.map((v) => v.plateNorm === plateNorm ? { ...v, active: true, deactivatedDate: null } : v); save();
+    },
+    async importVehicles(vs) {
+      const keys = new Set(vs.map((v) => v.plateNorm));
+      state.vehicles = [...state.vehicles.filter((v) => !keys.has(v.plateNorm)), ...vs]; save();
+    },
+
+    watchVisits: (date, cb) => watch(() => state.visits.filter((v) => v.date === date).map(toVisit), cb),
+    watchDay: (date, cb) => watch(() => dayInfo(date), cb),
+    async markArrived(date, plateNorm, uid) {
+      if (state.visits.some((v) => v.date === date && v.plateNorm === plateNorm)) return;
+      state.visits.push({ date, plateNorm, markedAt: clock().toISOString(), markedBy: uid }); save();
+    },
+    async unmarkArrived(date, plateNorm) {
+      state.visits = state.visits.filter((v) => !(v.date === date && v.plateNorm === plateNorm)); save();
+    },
+    async loadRange(from, to) {
+      const visits = state.visits.filter((v) => v.date >= from && v.date <= to).map(toVisit);
+      const days = state.holidays.filter((d) => d >= from && d <= to).map((date) => ({ date, holiday: true }));
+      return { visits, days };
+    },
+
+    watchSettings: (cb) => watch(() => ({ ...state.settings }), cb),
+    async saveSettings(s) { state.settings = s; save(); },
+    async setHoliday(date, holiday) {
+      state.holidays = holiday ? [...new Set([...state.holidays, date])] : state.holidays.filter((d) => d !== date); save();
+    },
+    async listHolidays() { return [...state.holidays].sort(); },
+
+    async listUsers() { return [...state.users]; },
+    async createUser({ email, name, role }) {
+      if (state.users.some((u) => u.email === email)) throw new Error('Bu e-posta zaten kayıtlı.');
+      state.users.push({ uid: `demo-${Date.now()}`, name, role, email }); save();
+    },
+    async setRole(uid, role: Role) {
+      state.users = state.users.map((u) => u.uid === uid ? { ...u, role } : u); save();
+    },
+
+    async enablePush() {
+      if (typeof Notification === 'undefined') throw new Error('Bu tarayıcı bildirim desteklemiyor.');
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') throw new Error('Bildirim izni verilmedi.');
+    },
+    async simulateEndOfDay() {
+      const date = istanbulDate(clock());
+      const summary = summarizeDay(state.vehicles, dayInfo(date), state.visits.filter((v) => v.date === date).map(toVisit));
+      const body = summary.holiday ? 'Bugün tatil olarak işaretli; bildirim gönderilmez.' : notificationBody(summary);
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && !summary.holiday) {
+        const reg = await navigator.serviceWorker?.getRegistration();
+        const opts = { body, data: { url: `/gun/${date}` }, icon: 'icons/icon-192.png' };
+        if (reg) await reg.showNotification(NOTIFY_TITLE, opts);
+        else new Notification(NOTIFY_TITLE, opts);
+      }
+      return body;
+    },
+  };
+}

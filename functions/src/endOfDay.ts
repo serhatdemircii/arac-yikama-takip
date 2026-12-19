@@ -2,18 +2,10 @@ import { FieldValue, type Firestore, Timestamp } from 'firebase-admin/firestore'
 import type { Messaging } from 'firebase-admin/messaging';
 import { istanbulDate, istanbulTime } from '../../shared/src/schedule';
 import { summarizeDay } from '../../shared/src/reports';
-import type { DaySummary, Vehicle, Visit } from '../../shared/src/types';
+import type { Vehicle, Visit } from '../../shared/src/types';
+import { DEFAULT_NOTIFY_TIME, NOTIFY_TITLE, notificationBody } from '../../shared/src/notify';
 
 export type Messenger = Pick<Messaging, 'sendEachForMulticast'>;
-export const DEFAULT_NOTIFY_TIME = '18:00';
-
-export function notificationBody(s: DaySummary): string {
-  const missing = s.expected - s.arrived;
-  return missing === 0
-    ? `Bugün tüm araçlar geldi (${s.expected}/${s.expected}).`
-    : `Bugün ${missing} araç yıkamaya gelmedi (${s.arrived}/${s.expected} geldi).`;
-}
-
 export async function runEndOfDay(db: Firestore, messaging: Messenger, now: Date): Promise<'not_yet' | 'already_sent' | 'sent'> {
   const date = istanbulDate(now);
   const settings = (await db.doc('settings/app').get()).data();
@@ -46,7 +38,7 @@ export async function runEndOfDay(db: Firestore, messaging: Messenger, now: Date
 
   const res = await messaging.sendEachForMulticast({
     tokens,
-    notification: { title: 'Yıkama günü özeti', body: notificationBody(summary) },
+    notification: { title: NOTIFY_TITLE, body: notificationBody(summary) },
     data: { url: `/gun/${date}` },
   });
   await Promise.all(res.responses.map((r, i) => {

@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { createDemoStore } from './demoStore';
+import { istanbulDate, summarizeDay } from '@ayt/shared';
+import type { Vehicle, Visit } from '@ayt/shared';
+
+const NOW = new Date('2026-12-22T10:00:00+03:00'); // Salı
+
+function first<T>(watch: (cb: (v: T) => void) => () => void): T {
+  let got!: T;
+  watch((v) => { got = v; })();
+  return got;
+}
+
+describe('demo veri katmanı', () => {
+  it('100 örnek araçla başlar', () => {
+    const s = createDemoStore(() => NOW);
+    expect(first<Vehicle[]>((cb) => s.watchVehicles(cb))).toHaveLength(100);
+  });
+
+  it('bugün için yaklaşık %70 gelmiş durumda başlar', () => {
+    const s = createDemoStore(() => NOW);
+    const today = istanbulDate(NOW);
+    const vs = first<Vehicle[]>((cb) => s.watchVehicles(cb));
+    const visits = first<Visit[]>((cb) => s.watchVisits(today, cb));
+    const sum = summarizeDay(vs, { date: today, holiday: false }, visits);
+    expect(sum.expected).toBeGreaterThan(0);
+    expect(sum.arrived / sum.expected).toBeGreaterThan(0.5);
+    expect(sum.arrived).toBeLessThan(sum.expected);
+  });
+
+  it('geldi işaretleme kalıcıdır ve tekrar sayılmaz', async () => {
+    const s = createDemoStore(() => NOW);
+    const today = istanbulDate(NOW);
+    await s.markArrived(today, '06ZZ999', 'u');
+    await s.markArrived(today, '06ZZ999', 'u');
+    const again = createDemoStore(() => NOW);
+    const vs = first<Visit[]>((cb) => again.watchVisits(today, cb)).filter((v) => v.plateNorm === '06ZZ999');
+    expect(vs).toHaveLength(1);
+    await again.unmarkArrived(today, '06ZZ999', 'u');
+    expect(first<Visit[]>((cb) => again.watchVisits(today, cb)).some((v) => v.plateNorm === '06ZZ999')).toBe(false);
+  });
+
+  it('yetkili ve personel olarak girilebilir', async () => {
+    const s = createDemoStore(() => NOW);
+    let user: unknown = 'x';
+    s.onAuth((u) => { user = u; });
+    expect(user).toBeNull();
+    await s.signIn('personel', '');
+    expect(user).toMatchObject({ role: 'staff' });
+    await s.signIn('yetkili', '');
+    expect(user).toMatchObject({ role: 'admin' });
+  });
+});

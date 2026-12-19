@@ -3,10 +3,11 @@
   "private": true,
   "workspaces": [
     "shared",
-    "functions"
+    "functions",
+    "web"
   ],
   "scripts": {
-    "test": "vitest run --project shared",
+    "test": "vitest run --project shared --project web",
     "test:shared": "vitest run --project shared",
     "test:rules": "firebase emulators:exec --project demo-ayt --only firestore \"vitest run --project rules --no-file-parallelism\"",
     "test:functions": "firebase emulators:exec --project demo-ayt --only firestore,auth \"vitest run --project functions --no-file-parallelism\""
