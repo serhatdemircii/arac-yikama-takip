@@ -1,1 +1,170 @@
-export function Settings() { return <p>Settings</p>; }
+import { useEffect, useState, type FormEvent } from 'react';
+import type { Role } from '@ayt/shared';
+import { useAuth } from '../auth/AuthProvider';
+import { useSettings, useStore } from '../data/StoreContext';
+import type { AppUser } from '../data/store';
+import { PUSH_MESSAGES, pushSupport } from '../lib/push';
+import { Icon } from '../Icon';
+import { Modal } from '../Modal';
+import { formatDateTr } from './DayView';
+
+const ROLE_LABEL: Record<Role, string> = { admin: 'Yetkili', staff: 'Personel' };
+
+export function Settings() {
+  const store = useStore();
+  const { user } = useAuth();
+  const settings = useSettings();
+  const [time, setTime] = useState('');
+  const [holidays, setHolidays] = useState<string[]>([]);
+  const [newHoliday, setNewHoliday] = useState('');
+  const [users, setUsers] = useState<AppUser[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [toast, setToast] = useState('');
+  const [pushMsg, setPushMsg] = useState(() => PUSH_MESSAGES[pushSupport()]);
+
+  useEffect(() => { if (settings) setTime(settings.notifyTime); }, [settings]);
+  useEffect(() => { store.listHolidays().then(setHolidays); store.listUsers().then(setUsers); }, [store]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 4000); return () => clearTimeout(t); }, [toast]);
+
+  async function saveTime(e: FormEvent) {
+    e.preventDefault();
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return setToast('Saat SS:DD biçiminde olmalı (ör. 18:00).');
+    await store.saveSettings({ notifyTime: time });
+    setToast('Bildirim saati kaydedildi.');
+  }
+
+  async function addHoliday(e: FormEvent) {
+    e.preventDefault();
+    if (!newHoliday) return;
+    await store.setHoliday(newHoliday, true);
+    setHolidays(await store.listHolidays());
+    setNewHoliday('');
+  }
+
+  async function removeHoliday(d: string) {
+    await store.setHoliday(d, false);
+    setHolidays(await store.listHolidays());
+  }
+
+  async function enablePush() {
+    if (!user) return;
+    try { await store.enablePush(user.uid); setPushMsg('Bildirimler bu cihazda açık.'); }
+    catch (e) { setPushMsg((e as Error).message); }
+  }
+
+  async function simulate() {
+    const text = await store.simulateEndOfDay?.();
+    if (text) setToast(text);
+  }
+
+  async function changeRole(u: AppUser, role: Role) {
+    await store.setRole(u.uid, role);
+    setUsers(await store.listUsers());
+  }
+
+  return (
+    <div>
+      <h1>Ayarlar</h1>
+
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}><Icon name="bell" /> Bildirimler</h2>
+        <form onSubmit={saveTime} className="row" style={{ alignItems: 'flex-end' }}>
+          <label style={{ flex: 1, margin: 0 }}>Gün sonu bildirim saati
+            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          </label>
+          <button className="btn">Saati kaydet</button>
+        </form>
+        <p className="muted">Bu saatte, o gün gelmeyen araç sayısı yetkililerin telefonuna bildirim olarak gider.</p>
+        <p className="muted">{pushMsg}</p>
+        <button className="btn primary" onClick={enablePush}>Bu cihazda bildirimleri aç</button>
+        {store.simulateEndOfDay && (
+          <button className="btn block" onClick={simulate}>Gün sonu bildirimini şimdi dene</button>
+        )}
+      </div>
+
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Tatil günleri</h2>
+        <p className="muted">Tatil günlerinde hiçbir araç "gelmedi" sayılmaz ve bildirim gönderilmez.</p>
+        <form onSubmit={addHoliday} className="row" style={{ alignItems: 'flex-end' }}>
+          <label style={{ flex: 1, margin: 0 }}>Tatil günü ekle
+            <input type="date" value={newHoliday} onChange={(e) => setNewHoliday(e.target.value)} />
+          </label>
+          <button className="btn">Tatil ekle</button>
+        </form>
+        <div className="list" style={{ marginTop: 10, boxShadow: 'none', border: '1px solid var(--line)' }}>
+          {holidays.map((d) => (
+            <div className="item" key={d}>
+              <div className="main">{formatDateTr(d)}</div>
+              <button className="btn small danger" onClick={() => removeHoliday(d)}>Kaldır</button>
+            </div>
+          ))}
+          {holidays.length === 0 && <div className="empty">Tatil günü yok.</div>}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="row"><h2 style={{ margin: 0 }}>Kullanıcılar</h2><span className="spacer" />
+          <button className="btn small primary" onClick={() => setAdding(true)}>Kullanıcı ekle</button>
+        </div>
+        <div className="list" style={{ marginTop: 10, boxShadow: 'none', border: '1px solid var(--line)' }}>
+          {users.map((u) => (
+            <div className="item" key={u.uid}>
+              <div className="main">{u.name}{u.email ? <div className="sub">{u.email}</div> : null}</div>
+              <select style={{ width: 'auto', marginTop: 0 }} value={u.role} disabled={u.uid === user?.uid}
+                aria-label={`${u.name} rolü`} onChange={(e) => changeRole(u, e.target.value as Role)}>
+                <option value="staff">{ROLE_LABEL.staff}</option>
+                <option value="admin">{ROLE_LABEL.admin}</option>
+              </select>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {store.kind === 'demo' && 'reset' in store && (
+        <button className="btn danger block" onClick={() => { if (confirm('Demo verileri baştan oluşturulsun mu?')) (store as unknown as { reset(): void }).reset(); }}>
+          Demo verilerini sıfırla
+        </button>
+      )}
+
+      {adding && <AddUser onClose={() => setAdding(false)} onDone={async () => { setUsers(await store.listUsers()); setToast('Kullanıcı oluşturuldu.'); }} />}
+      {toast && <div className="toast" role="status">{toast}</div>}
+    </div>
+  );
+}
+
+function AddUser({ onClose, onDone }: { onClose: () => void; onDone: () => Promise<void> }) {
+  const store = useStore();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [role, setRole] = useState<Role>('staff');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (password.length < 6) return setError('Şifre en az 6 karakter olmalı.');
+    setBusy(true);
+    try { await store.createUser({ name: name.trim(), email: email.trim(), password, role }); await onDone(); onClose(); }
+    catch (err) { setError((err as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <Modal title="Kullanıcı ekle" onClose={onClose}>
+      <form onSubmit={submit}>
+        <label>Ad soyad<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
+        <label>E-posta<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+        <label>Geçici şifre<input value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+        <label>Rol
+          <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            <option value="staff">Personel — giriş yapar, araç işaretler</option>
+            <option value="admin">Yetkili — her şey + raporlar + bildirim</option>
+          </select>
+        </label>
+        {error && <p className="error">{error}</p>}
+        <button className="btn primary block" disabled={busy}>Oluştur</button>
+      </form>
+    </Modal>
+  );
+}
