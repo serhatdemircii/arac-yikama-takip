@@ -62,6 +62,25 @@ describe('firestore kuralları', () => {
     await assertFails(deleteDoc(doc(staff(), 'vehicles/06AB1234')));
     await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'vehicles/07AB1234'), { ...yeni, plateNorm: '07AB1234' }));
   });
+  it('yıkama fotoğrafı: personel bugün kendi adıyla yazar ve geri alır; yalnız yönetici okur', async () => {
+    const jpg = 'data:image/jpeg;base64,' + 'A'.repeat(1000);
+    const foto = (date: string, by: string, data = jpg) => ({ data, date, dayKey: dayKeyOf(date), plateNorm: '34ABC123', by, at: serverTimestamp() });
+    const id = `fotolar/${today}_34ABC123`;
+    await assertFails(setDoc(doc(staff(), id), foto(today, 'staff2')));
+    await assertFails(setDoc(doc(staff(), `fotolar/${yesterday}_34ABC123`), foto(yesterday, 'staff1')));
+    await assertFails(setDoc(doc(staff(), id), foto(today, 'staff1', 'data:image/png;base64,AAAA')));
+    await assertFails(setDoc(doc(staff(), id), foto(today, 'staff1', 'data:image/jpeg;base64,' + 'A'.repeat(260000))));
+    await assertFails(setDoc(doc(staff(), id), { ...foto(today, 'staff1'), baska: 1 }));
+    await assertFails(setDoc(doc(staff(), `fotolar/${today}_06AB1234`), foto(today, 'staff1')));
+    await assertSucceeds(setDoc(doc(staff(), id), foto(today, 'staff1')));
+    await assertFails(getDoc(doc(staff(), id)));
+    await assertSucceeds(getDoc(doc(admin(), id)));
+    await assertSucceeds(deleteDoc(doc(staff(), id)));
+    await assertSucceeds(setDoc(doc(admin(), `fotolar/${yesterday}_34ABC123`), foto(yesterday, 'admin1')));
+    await assertFails(deleteDoc(doc(staff(), `fotolar/${yesterday}_34ABC123`)));
+    await assertSucceeds(deleteDoc(doc(admin(), `fotolar/${yesterday}_34ABC123`)));
+    await assertSucceeds(deleteDoc(doc(staff(), `fotolar/${today}_34ABC999`)));
+  });
   it('bakım takibini üyeler okur, girişsiz okunmaz, yönetici dahil kimse yazamaz', async () => {
     await assertSucceeds(getDoc(doc(staff(), 'bakim/34ABC123')));
     await assertSucceeds(getDoc(doc(admin(), 'bakim/34ABC123')));

@@ -55,6 +55,26 @@ service cloud.firestore {
       allow delete: if isAdmin() || (member() && resource.data.dayKey == todayKey() && resource.data.markedBy == request.auth.uid);
     }
 
+    // Yıkama fotoğrafı (kanıt): ziyaretten ayrı tutulur ki listeler fotoğraf indirmesin; yalnız yönetici görür
+    match /fotolar/{id} {
+      function validPhoto(d) {
+        return d.keys().hasOnly(['data', 'date', 'dayKey', 'plateNorm', 'by', 'at'])
+          && id == d.date + '_' + d.plateNorm
+          && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && d.dayKey == int(d.date.replace('-', ''))
+          && exists(/databases/$(database)/documents/vehicles/$(d.plateNorm))
+          && d.by == request.auth.uid && d.at == request.time
+          && d.data is string && d.data.size() < 250000
+          && d.data.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+');
+      }
+      allow read: if isAdmin();
+      allow create, update: if member() && validPhoto(request.resource.data)
+        && (isAdmin() || request.resource.data.dayKey == todayKey());
+      // olmayan fotoğrafın silinmesi (fotoğrafsız eski kaydı geri alma) zararsızdır
+      allow delete: if isAdmin() || (member() && (resource == null
+        || (resource.data.by == request.auth.uid && resource.data.dayKey == todayKey())));
+    }
+
     // Bakım takibi (son km, gönderilen uyarı): yalnız GitHub iş akışı (hizmet hesabı) yazar
     match /bakim/{plate} {
       allow read: if member();
