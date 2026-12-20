@@ -5,14 +5,16 @@ import {
   serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type Firestore,
 } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
-import { dayKeyOf, DEFAULT_NOTIFY_TIME, reactivate } from '@ayt/shared';
+import { dayKeyOf, DEFAULT_CHECKLIST, DEFAULT_NOTIFY_TIME, reactivate } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit } from '@ayt/shared';
-import type { DataStore, Settings, WasherRef } from './store';
+import type { DataStore, Settings, WashDetails, WasherRef } from './store';
 import { blobToBase64 } from '../lib/image';
 import { enableFcmPush, rememberToken, savedToken } from '../lib/push';
 
 const toVisit = (d: Record<string, unknown>): Visit => ({
   ...(typeof d.washedBy === 'string' ? { washedBy: d.washedBy, washedByName: String(d.washedByName ?? '') } : {}),
+  ...(typeof d.km === 'number' ? { km: d.km } : {}),
+  ...(Array.isArray(d.checks) ? { checks: d.checks.map(String) } : {}),
   date: d.date as string, dayKey: d.dayKey as number, plateNorm: d.plateNorm as string, markedBy: d.markedBy as string,
   markedAt: d.markedAt instanceof Timestamp ? d.markedAt.toDate() : new Date(),
 });
@@ -34,11 +36,12 @@ export function createFirebaseStore(config: FirebaseOptions, opts: { emulators?:
     connectFunctionsEmulator(functions, '127.0.0.1', 5001);
   }
 
-  async function writeVisit(date: string, plateNorm: string, uid: string, add: boolean, washer?: WasherRef) {
+  async function writeVisit(date: string, plateNorm: string, uid: string, add: boolean, washer?: WasherRef, details?: WashDetails) {
     const b = writeBatch(db);
     const ref = doc(db, 'visits', `${date}_${plateNorm}`);
     const w = washer ? { washedBy: washer.uid, washedByName: washer.name } : {};
-    if (add) b.set(ref, { date, dayKey: dayKeyOf(date), plateNorm, markedBy: uid, markedAt: serverTimestamp(), ...w });
+    const d = details ? { km: details.km, checks: details.checks } : {};
+    if (add) b.set(ref, { date, dayKey: dayKeyOf(date), plateNorm, markedBy: uid, markedAt: serverTimestamp(), ...w, ...d });
     else b.delete(ref);
     b.set(doc(collection(db, 'audit')), { at: serverTimestamp(), by: uid, action: add ? 'visit_add' : 'visit_remove', date, plateNorm });
     await b.commit();
@@ -93,7 +96,7 @@ export function createFirebaseStore(config: FirebaseOptions, opts: { emulators?:
     watchVisits: (date, cb) => onSnapshot(query(collection(db, 'visits'), where('date', '==', date)),
       (s) => cb(s.docs.map((d) => toVisit(d.data())))),
     watchDay: (date, cb) => onSnapshot(doc(db, 'days', date), (s) => cb({ date, holiday: s.data()?.holiday === true })),
-    markArrived: (date, p, uid, washer) => writeVisit(date, p, uid, true, washer),
+    markArrived: (date, p, uid, washer, details) => writeVisit(date, p, uid, true, washer, details),
     async setWasher(date, p, washer, uid) {
       const b = writeBatch(db);
       b.update(doc(db, 'visits', `${date}_${p}`), { washedBy: washer.uid, washedByName: washer.name });
@@ -113,8 +116,11 @@ export function createFirebaseStore(config: FirebaseOptions, opts: { emulators?:
     },
 
     watchSettings: (cb) => onSnapshot(doc(db, 'settings', 'app'),
-      (s) => cb({ notifyTime: (s.data()?.notifyTime as string) ?? DEFAULT_NOTIFY_TIME })),
-    saveSettings: (s: Settings) => setDoc(doc(db, 'settings', 'app'), s, { merge: true }),
+      (s) => cb({
+        notifyTime: (s.data()?.notifyTime as string) ?? DEFAULT_NOTIFY_TIME,
+        checklist: Array.isArray(s.data()?.checklist) ? (s.data()!.checklist as string[]) : [...DEFAULT_CHECKLIST],
+      })),
+    saveSettings: (s: Partial<Settings>) => setDoc(doc(db, 'settings', 'app'), s, { merge: true }),
     async setHoliday(date, holiday) {
       const ref = doc(db, 'days', date);
       const exists = (await getDoc(ref)).exists();

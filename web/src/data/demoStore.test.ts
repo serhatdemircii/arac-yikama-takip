@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoStore } from './demoStore';
-import { istanbulDate, summarizeDay } from '@ayt/shared';
+import { DEFAULT_CHECKLIST, istanbulDate, summarizeDay } from '@ayt/shared';
 import type { Vehicle, Visit } from '@ayt/shared';
 
 const NOW = new Date('2026-12-22T10:00:00+03:00'); // Salı
@@ -64,4 +64,17 @@ it('yeniden aktif edilen araç pasif günlerinde beklenmez (demo katmanı)', asy
 it('readPlate tarayıcı okuyucusunun metnini döndürür', async () => {
   const s = createDemoStore(() => NOW, { ocr: async (b) => `oku:${b.size}` });
   expect(await s.readPlate(new Blob(['abc']))).toBe('oku:3');
+});
+
+it('yıkama kaydı km ve maddeleri saklar; ayarlar birleştirilerek kaydedilir', async () => {
+    const s = createDemoStore(() => NOW);
+    const today = istanbulDate(NOW);
+    const vs = first<Vehicle[]>((cb) => s.watchVehicles(cb));
+    const done = new Set(first<Visit[]>((cb) => s.watchVisits(today, cb)).map((v) => v.plateNorm));
+    const v = vs.find((x) => !done.has(x.plateNorm))!;
+    await s.markArrived(today, v.plateNorm, 'u1', { uid: 'u1', name: 'Ali' }, { km: 1200, checks: ['Dış yıkama'] });
+    expect(first<Visit[]>((cb) => s.watchVisits(today, cb)).find((x) => x.plateNorm === v.plateNorm)).toMatchObject({ km: 1200, checks: ['Dış yıkama'] });
+    expect(s.lastKm!(v.plateNorm, '2027-01-01')).toBe(1200);
+    await s.saveSettings({ notifyTime: '19:00' });
+    expect(first<{ checklist: string[] }>((cb) => s.watchSettings(cb)).checklist).toEqual(DEFAULT_CHECKLIST);
 });

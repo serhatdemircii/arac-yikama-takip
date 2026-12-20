@@ -1,8 +1,9 @@
 import {
-  addDays, dayKeyOf, formatPlate, istanbulDate, notificationBody, NOTIFY_TITLE, reactivate, summarizeDay, weekdayOf,
+  addDays, dayKeyOf, DEFAULT_CHECKLIST, formatPlate, istanbulDate, notificationBody, NOTIFY_TITLE, reactivate, summarizeDay, weekdayOf,
 } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit, Weekday } from '@ayt/shared';
 import type { AppUser, DataStore, Settings, Unsub } from './store';
+import { lastKmOf } from './localStore';
 
 const STAFF: AppUser[] = [
   { uid: 'demo-staff', name: 'Demo Personel', role: 'staff', email: 'personel' },
@@ -17,7 +18,7 @@ const KEY = 'ayt-demo-v2';
 
 interface DemoState {
   vehicles: Vehicle[];
-  visits: { date: string; plateNorm: string; markedAt: string; markedBy: string; washedBy?: string; washedByName?: string }[];
+  visits: { date: string; plateNorm: string; markedAt: string; markedBy: string; washedBy?: string; washedByName?: string; km?: number; checks?: string[] }[];
   holidays: string[];
   settings: Settings;
   users: AppUser[];
@@ -87,7 +88,7 @@ function seed(now: Date): DemoState {
     visits.push({ date: today, plateNorm: v.plateNorm, markedAt: now.toISOString(), markedBy: w.uid, washedBy: w.uid, washedByName: w.name });
   });
   return {
-    vehicles, visits, holidays: [], settings: { notifyTime: '18:00' }, currentUid: null,
+    vehicles, visits, holidays: [], settings: { notifyTime: '18:00', checklist: [...DEFAULT_CHECKLIST] }, currentUid: null,
     users: [
       { uid: 'demo-admin', name: 'Demo Yetkili', role: 'admin', email: 'yetkili' },
       ...STAFF,
@@ -103,6 +104,7 @@ export function createDemoStore(
   try {
     const raw = localStorage.getItem(KEY);
     state = raw ? (JSON.parse(raw) as DemoState) : seed(clock());
+    state.settings = { ...{ notifyTime: '18:00', checklist: [...DEFAULT_CHECKLIST] } as Settings, ...state.settings };
   } catch {
     state = seed(clock());
   }
@@ -121,6 +123,7 @@ export function createDemoStore(
   const toVisit = (v: DemoState['visits'][number]): Visit => ({
     date: v.date, dayKey: dayKeyOf(v.date), plateNorm: v.plateNorm, markedAt: new Date(v.markedAt), markedBy: v.markedBy,
     ...(v.washedBy ? { washedBy: v.washedBy, washedByName: v.washedByName } : {}),
+    ...(v.km !== undefined ? { km: v.km } : {}), ...(v.checks ? { checks: [...v.checks] } : {}),
   });
   const dayInfo = (date: string): DayInfo => ({ date, holiday: state.holidays.includes(date) });
 
@@ -155,11 +158,13 @@ export function createDemoStore(
 
     watchVisits: (date, cb) => watch(() => state.visits.filter((v) => v.date === date).map(toVisit), cb),
     watchDay: (date, cb) => watch(() => dayInfo(date), cb),
-    async markArrived(date, plateNorm, uid, washer) {
+    async markArrived(date, plateNorm, uid, washer, details) {
       if (state.visits.some((v) => v.date === date && v.plateNorm === plateNorm)) return;
       const w = washer ?? { uid, name: state.users.find((u) => u.uid === uid)?.name ?? '' };
-      state.visits.push({ date, plateNorm, markedAt: clock().toISOString(), markedBy: uid, washedBy: w.uid, washedByName: w.name }); save();
+      state.visits.push({ date, plateNorm, markedAt: clock().toISOString(), markedBy: uid, washedBy: w.uid, washedByName: w.name,
+        ...(details ? { km: details.km, checks: [...details.checks] } : {}) }); save();
     },
+    lastKm: (plateNorm, beforeDate) => lastKmOf(state.visits, plateNorm, beforeDate),
     async setWasher(date, plateNorm, washer) {
       state.visits = state.visits.map((v) => v.date === date && v.plateNorm === plateNorm ? { ...v, washedBy: washer.uid, washedByName: washer.name } : v); save();
     },
@@ -173,8 +178,8 @@ export function createDemoStore(
       return { visits, days };
     },
 
-    watchSettings: (cb) => watch(() => ({ ...state.settings }), cb),
-    async saveSettings(s) { state.settings = s; save(); },
+    watchSettings: (cb) => watch(() => ({ ...state.settings, checklist: [...state.settings.checklist] }), cb),
+    async saveSettings(s) { state.settings = { ...state.settings, ...s }; save(); },
     async setHoliday(date, holiday) {
       state.holidays = holiday ? [...new Set([...state.holidays, date])] : state.holidays.filter((d) => d !== date); save();
     },

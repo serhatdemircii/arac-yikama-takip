@@ -1,4 +1,4 @@
-import { dayKeyOf, DEFAULT_NOTIFY_TIME, reactivate } from '@ayt/shared';
+import { dayKeyOf, DEFAULT_CHECKLIST, DEFAULT_NOTIFY_TIME, reactivate } from '@ayt/shared';
 import type { DayInfo, Vehicle, Visit, Washer } from '@ayt/shared';
 import type { AppUser, DataStore, LocalState, Settings, Unsub } from './store';
 
@@ -26,7 +26,7 @@ export function localStoragePersist(key = 'ayt-yerel-v1'): Persist {
   };
 }
 
-type StoredVisit = { date: string; plateNorm: string; markedAt: string; markedBy: string; washedBy?: string; washedByName?: string };
+type StoredVisit = { date: string; plateNorm: string; markedAt: string; markedBy: string; washedBy?: string; washedByName?: string; km?: number; checks?: string[] };
 
 interface Data {
   vehicles: Vehicle[];
@@ -46,7 +46,7 @@ const BACKUP_APP = 'yikama-takip';
 const NOT_BACKUP = 'Bu dosya bir Yıkama Takip yedeği değil.';
 
 const empty = (): State => ({
-  version: 1, vehicles: [], visits: [], holidays: [], settings: { notifyTime: DEFAULT_NOTIFY_TIME }, washers: [],
+  version: 1, vehicles: [], visits: [], holidays: [], settings: { notifyTime: DEFAULT_NOTIFY_TIME, checklist: [...DEFAULT_CHECKLIST] }, washers: [],
   pin: null, currentWasher: null, lastBackupAt: null,
 });
 
@@ -55,6 +55,22 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 const randomHex = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/** Eski sürüm verilerinde olmayan alanları tamamlar */
+function withDefaults(d: State): State {
+  const e = empty();
+  return { ...e, ...d, settings: { ...e.settings, ...d.settings } };
+}
+
+/** Aracın verilen tarihten önceki en son km kaydı */
+export function lastKmOf(visits: { date: string; plateNorm: string; km?: number }[], plateNorm: string, beforeDate: string): number | null {
+  let best: { date: string; km: number } | null = null;
+  for (const v of visits) {
+    if (v.plateNorm !== plateNorm || v.date >= beforeDate || v.km === undefined) continue;
+    if (!best || v.date > best.date) best = { date: v.date, km: v.km };
+  }
+  return best?.km ?? null;
+}
 
 function isData(x: unknown): x is Data {
   const d = x as Data;
@@ -74,7 +90,7 @@ export async function createLocalStore(opts: {
   if (raw) {
     let parsed: unknown = null;
     try { parsed = JSON.parse(raw); } catch { /* aşağıda bozuk sayılır */ }
-    if (isData(parsed)) state = { ...empty(), ...(parsed as State) };
+    if (isData(parsed)) state = withDefaults(parsed as State);
     else {
       await opts.persist.quarantine?.(raw, clock()).catch((e) => console.error('Bozuk veri saklanamadı', e));
       problem = 'Kayıtlı veri okunamadı. Bozuk dosya ayrıca saklandı; son yedeğinizi Ayarlar → Yedek bölümünden yükleyin.';
@@ -104,6 +120,7 @@ export async function createLocalStore(opts: {
   const toVisit = (v: StoredVisit): Visit => ({
     date: v.date, dayKey: dayKeyOf(v.date), plateNorm: v.plateNorm, markedAt: new Date(v.markedAt), markedBy: v.markedBy,
     ...(v.washedBy ? { washedBy: v.washedBy, washedByName: v.washedByName } : {}),
+    ...(v.km !== undefined ? { km: v.km } : {}), ...(v.checks ? { checks: [...v.checks] } : {}),
   });
   const dayInfo = (date: string): DayInfo => ({ date, holiday: state.holidays.includes(date) });
   const requireAdmin = () => { if (!unlocked) throw new Error('Yönetici kilidi kapalı. Önce PIN ile açın.'); };
@@ -132,13 +149,17 @@ export async function createLocalStore(opts: {
 
     watchVisits: (date, cb) => watch(() => state.visits.filter((v) => v.date === date).map(toVisit), cb),
     watchDay: (date, cb) => watch(() => dayInfo(date), cb),
-    async markArrived(date, plateNorm, uid, washer) {
+    async markArrived(date, plateNorm, uid, washer, details) {
       if (state.visits.some((v) => v.date === date && v.plateNorm === plateNorm)) return;
       const w = washer ?? state.washers.find((x) => x.uid === state.currentWasher && x.active);
       if (!w) throw new Error('Önce yıkayanı seçin.');
-      state.visits.push({ date, plateNorm, markedAt: clock().toISOString(), markedBy: uid, washedBy: w.uid, washedByName: w.name });
+      state.visits.push({
+        date, plateNorm, markedAt: clock().toISOString(), markedBy: uid, washedBy: w.uid, washedByName: w.name,
+        ...(details ? { km: details.km, checks: [...details.checks] } : {}),
+      });
       await save();
     },
+    lastKm: (plateNorm, beforeDate) => lastKmOf(state.visits, plateNorm, beforeDate),
     async setWasher(date, plateNorm, washer) {
       state.visits = state.visits.map((v) => v.date === date && v.plateNorm === plateNorm ? { ...v, washedBy: washer.uid, washedByName: washer.name } : v);
       await save();
@@ -154,8 +175,8 @@ export async function createLocalStore(opts: {
       };
     },
 
-    watchSettings: (cb) => watch(() => ({ ...state.settings }), cb),
-    async saveSettings(s) { state.settings = s; await save(); },
+    watchSettings: (cb) => watch(() => ({ ...state.settings, checklist: [...state.settings.checklist] }), cb),
+    async saveSettings(s) { state.settings = { ...state.settings, ...s }; await save(); },
     async setHoliday(date, holiday) {
       state.holidays = holiday ? [...new Set([...state.holidays, date])] : state.holidays.filter((d) => d !== date); await save();
     },
@@ -212,7 +233,7 @@ export async function createLocalStore(opts: {
       try { parsed = JSON.parse(json); } catch { throw new Error(NOT_BACKUP); }
       if (parsed?.app !== BACKUP_APP || !isData(parsed.data)) throw new Error(NOT_BACKUP);
       const d = parsed.data;
-      state = { ...state, vehicles: d.vehicles, visits: d.visits, holidays: d.holidays, settings: d.settings, washers: d.washers };
+      state = { ...state, vehicles: d.vehicles, visits: d.visits, holidays: d.holidays, settings: { ...empty().settings, ...d.settings }, washers: d.washers };
       if (!state.washers.some((w) => w.uid === state.currentWasher)) state.currentWasher = null;
       await save();
     },

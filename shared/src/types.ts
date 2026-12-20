@@ -10,7 +10,13 @@ export interface Visit {
   date: string; dayKey: number; plateNorm: string; markedAt: Date; markedBy: string;
   /** Aracı yıkayan personel (yoksa işaretleyen kişi sayılır) */
   washedBy?: string; washedByName?: string;
+  /** Yıkama sırasında okunan kilometre */
+  km?: number;
+  /** Yapılan kontrol maddeleri (o anki adlarıyla) */
+  checks?: string[];
 }
+/** Yıkamada işaretlenecek varsayılan kontrol maddeleri (yönetici Ayarlar'dan değiştirir) */
+export const DEFAULT_CHECKLIST: readonly string[] = ['Silecek suyu', 'İçme suyu', 'İç yıkama', 'Dış yıkama'];
 export interface Washer { uid: string; name: string; active: boolean }
 export interface WasherStat {
   uid: string; name: string; washed: number; daysWorked: number; perDay: number;

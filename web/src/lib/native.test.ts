@@ -21,7 +21,7 @@ function fakeApi(pending: number[]) {
 describe('gün sonu bildirimlerini cihazla eşitleme', () => {
   it('eski planı iptal eder, yenisini gün sayfası bağlantısıyla kurar', async () => {
     const { api, calls } = fakeApi([20261201]);
-    await syncEndOfDay({ vehicles: [car], visits: [], holidays: [], settings: { notifyTime: '18:00' } }, new Date('2026-12-22T10:00:00+03:00'), api, 2);
+    await syncEndOfDay({ vehicles: [car], visits: [], holidays: [], settings: { notifyTime: '18:00', checklist: [] } }, new Date('2026-12-22T10:00:00+03:00'), api, 2);
     expect(calls.cancelled).toEqual([20261201]);
     expect(calls.scheduled).toEqual([
       { id: 20261222, body: 'Bugün 1 araç yıkanmadı (0/1 yıkandı).', url: '/gun/2026-12-22' },
@@ -30,7 +30,7 @@ describe('gün sonu bildirimlerini cihazla eşitleme', () => {
   });
   it('planlanacak bildirim yoksa hiçbir şey kurmaz', async () => {
     const { api, calls } = fakeApi([]);
-    await syncEndOfDay({ vehicles: [], visits: [], holidays: [], settings: { notifyTime: '18:00' } }, new Date('2026-12-22T10:00:00+03:00'), api, 2);
+    await syncEndOfDay({ vehicles: [], visits: [], holidays: [], settings: { notifyTime: '18:00', checklist: [] } }, new Date('2026-12-22T10:00:00+03:00'), api, 2);
     expect(calls.scheduled).toEqual([]);
   });
 });

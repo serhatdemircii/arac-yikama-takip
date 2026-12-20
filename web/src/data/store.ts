@@ -3,7 +3,9 @@ import type { DayInfo, Role, Vehicle, Visit, Washer } from '@ayt/shared';
 export type Unsub = () => void;
 export interface WasherRef { uid: string; name: string }
 export interface AppUser { uid: string; name: string; role: Role; email?: string }
-export interface Settings { notifyTime: string }
+export interface Settings { notifyTime: string; checklist: string[] }
+/** Yıkama tamamlanırken girilenler */
+export interface WashDetails { km: number; checks: string[] }
 export interface NewUserInput { email: string; password: string; name: string; role: Role }
 export type PushSupport = 'ok' | 'needs_install' | 'unsupported' | 'denied';
 
@@ -26,7 +28,9 @@ export interface DataStore {
 
   watchVisits(date: string, cb: (vs: Visit[]) => void): Unsub;
   watchDay(date: string, cb: (d: DayInfo) => void): Unsub;
-  markArrived(date: string, plateNorm: string, uid: string, washer?: WasherRef): Promise<void>;
+  markArrived(date: string, plateNorm: string, uid: string, washer?: WasherRef, details?: WashDetails): Promise<void>;
+  /** Aracın verilen tarihten önceki son km kaydı (tablet/demo; Firebase'de yok) */
+  lastKm?(plateNorm: string, beforeDate: string): number | null;
   /** Yalnız yetkili: kaydın yıkayanını düzeltir */
   setWasher(date: string, plateNorm: string, washer: WasherRef, uid: string): Promise<void>;
   watchWashers(cb: (ws: Washer[]) => void): Unsub;
@@ -34,7 +38,8 @@ export interface DataStore {
   loadRange(from: string, to: string): Promise<{ visits: Visit[]; days: DayInfo[] }>;
 
   watchSettings(cb: (s: Settings) => void): Unsub;
-  saveSettings(s: Settings): Promise<void>;
+  /** Verilen alanları mevcut ayarlarla birleştirerek kaydeder */
+  saveSettings(s: Partial<Settings>): Promise<void>;
   setHoliday(date: string, holiday: boolean): Promise<void>;
   listHolidays(): Promise<string[]>;
 

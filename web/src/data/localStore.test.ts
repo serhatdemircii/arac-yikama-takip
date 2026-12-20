@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Vehicle, Washer } from '@ayt/shared';
+import { DEFAULT_CHECKLIST } from '@ayt/shared';
+import type { Vehicle, Visit, Washer } from '@ayt/shared';
+import type { Settings } from './store';
 import { createLocalStore, memoryPersist } from './localStore';
 import type { AppUser, DataStore } from './store';
 
@@ -136,5 +138,29 @@ describe('yerel (tek cihaz) veri katmanı', () => {
     await s.saveWasher!({ name: 'Mehmet', active: true });
     expect(p.data).toContain('34ABC123');
     expect(last<{ problem: string | null }>((cb) => s.watchLocal!(cb)).problem).toBeNull();
+  });
+
+  it('yıkama kaydı km ve yapılan maddeleri saklar; önceki km bulunur', async () => {
+    const p = memoryPersist();
+    const s = await make(p);
+    await s.saveWasher!({ name: 'Ali', active: true });
+    const ali = washers(s)[0];
+    await s.markArrived('2026-12-15', car.plateNorm, 'tablet', ali, { km: 85400, checks: ['İç yıkama'] });
+    await s.markArrived(TODAY, car.plateNorm, 'tablet', ali, { km: 86100, checks: ['İç yıkama', 'Dış yıkama'] });
+    const again = await make(p);
+    expect(last<Visit[]>((cb) => again.watchVisits(TODAY, cb))[0]).toMatchObject({ km: 86100, checks: ['İç yıkama', 'Dış yıkama'] });
+    expect(again.lastKm!(car.plateNorm, TODAY)).toBe(85400);
+    expect(again.lastKm!(car.plateNorm, '2026-12-23')).toBe(86100);
+    expect(again.lastKm!('YOK', TODAY)).toBeNull();
+  });
+
+  it('kontrol listesi: eski veride varsayılan maddeler; bildirim saati kaydı listeyi silmez', async () => {
+    const old = JSON.stringify({ version: 1, vehicles: [], visits: [], holidays: [], washers: [], settings: { notifyTime: '18:00' }, pin: null });
+    const s = await make(memoryPersist(old));
+    const settings = () => last<Settings>((cb) => s.watchSettings(cb));
+    expect(settings().checklist).toEqual(DEFAULT_CHECKLIST);
+    await s.saveSettings({ checklist: ['Dış yıkama'] });
+    await s.saveSettings({ notifyTime: '19:00' });
+    expect(settings()).toEqual({ notifyTime: '19:00', checklist: ['Dış yıkama'] });
   });
 });
