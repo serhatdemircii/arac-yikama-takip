@@ -90,7 +90,7 @@ def build(seed: str):
 def main():
     seed = os.environ.get('ANDROID_SIGNING_SEED', '')
     if len(seed) < 12:
-        sys.exit('ANDROID_SIGNING_SEED en az 12 karakter olmalı.')
+        sys.exit(f'ANDROID_SIGNING_SEED en az 12 karakter olmalı (şu an {len(seed)} karakter).')
     key, cert, password = build(seed)
     data = pkcs12.serialize_key_and_certificates(b'yikama', key, cert, None, serialization.BestAvailableEncryption(password.encode()))
     with open(sys.argv[1], 'wb') as f:
