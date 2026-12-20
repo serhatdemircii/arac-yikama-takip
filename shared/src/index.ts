@@ -8,3 +8,4 @@ export * from './plateOcr';
 export * from './localNotify';
 export * from './kmOcr';
 export * from './phoneLogin';
+export * from './service';

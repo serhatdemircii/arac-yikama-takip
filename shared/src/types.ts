@@ -5,6 +5,10 @@ export interface Vehicle {
   createdDate: string; deactivatedDate: string | null;
   /** Daha önce pasif kalıp yeniden aktif edildiği dönemler (iki uç dahil) */
   inactivePeriods?: { from: string; to: string }[];
+  /** Son bakımın yapıldığı km (yoksa bakım takibi yok) */
+  lastServiceKm?: number;
+  /** Bu araca özel bakım aralığı (yoksa ayarlardaki ortak aralık) */
+  serviceIntervalKm?: number;
 }
 export interface Visit {
   date: string; dayKey: number; plateNorm: string; markedAt: Date; markedBy: string;
