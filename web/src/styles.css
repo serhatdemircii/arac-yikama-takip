@@ -258,3 +258,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .brand-text { display: inline-flex; flex-direction: column; line-height: 1.05; }
 .brand-text small { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+
+/* Bakım uyarısı */
+.service-soon { color: var(--amber); font-weight: 600; }
+.service-due { color: var(--red); font-weight: 700; }

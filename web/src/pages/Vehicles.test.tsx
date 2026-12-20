@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { Vehicle } from '@ayt/shared';
 import { Vehicles } from './Vehicles';
 import { renderWithStore } from '../test-utils';
@@ -11,4 +12,32 @@ it('araç listesinde son km görünür', async () => {
   const car = vs.filter((v) => v.active).sort((a, b) => a.plateNorm.localeCompare(b.plateNorm))[0];
   await store.markArrived('2027-01-05', car.plateNorm, 'u', { uid: 'u', name: 'Ali' }, { km: 85400, checks: [] });
   expect(await screen.findByText(/Son km: 85\.400/)).toBeInTheDocument();
+});
+
+async function carWithService(lastServiceKm: number, km: number) {
+  const store = await renderWithStore(<Vehicles />, 'yetkili');
+  let vs: Vehicle[] = [];
+  store.watchVehicles((x) => { vs = x; })();
+  const car = vs.filter((v) => v.active).sort((a, b) => a.plateNorm.localeCompare(b.plateNorm))[0];
+  await store.saveVehicle({ ...car, lastServiceKm });
+  await store.markArrived('2027-01-05', car.plateNorm, 'u', { uid: 'u', name: 'Ali' }, { km, checks: [] });
+  return { store, car };
+}
+
+it('bakıma az kalınca kalan km görünür', async () => {
+  await carWithService(40000, 49200);
+  expect(await screen.findByText(/Bakıma 800 km kaldı/)).toBeInTheDocument();
+});
+
+it('bakım km geçilince uyarı ve "Bakım yapıldı" ile sıfırlama', async () => {
+  const { store, car } = await carWithService(40000, 50100);
+  expect(await screen.findByText('Bakım zamanı geçti')).toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: `${car.plate} bakım yapıldı` }));
+  expect(screen.getByLabelText("Bakımın yapıldığı km")).toHaveValue('50100');
+  await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+  let vs: Vehicle[] = [];
+  store.watchVehicles((x) => { vs = x; })();
+  expect(vs.find((v) => v.plateNorm === car.plateNorm)!.lastServiceKm).toBe(50100);
+  expect(screen.queryByText('Bakım zamanı geçti')).not.toBeInTheDocument();
 });

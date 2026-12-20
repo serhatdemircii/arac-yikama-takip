@@ -12,6 +12,7 @@ import { formatDateTr } from './DayView';
 import { LocalSettings } from './LocalSettings';
 import { IS_NATIVE_APP } from '../data/createStore';
 import { ChecklistCard } from './ChecklistCard';
+import { ServiceCard } from './ServiceCard';
 import { LogoCard } from './LogoCard';
 
 const ROLE_LABEL: Record<Role, string> = { admin: 'Yetkili', staff: 'Personel' };
@@ -110,6 +111,7 @@ export function Settings() {
       </div>
 
       <ChecklistCard />
+      <ServiceCard />
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Tatil günleri</h2>

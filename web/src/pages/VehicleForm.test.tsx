@@ -62,3 +62,16 @@ it('düzenlemede pasif dönem geçmişi korunur', async () => {
   await userEvent.setup().click(screen.getByRole('button', { name: 'Kaydet' }));
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ inactivePeriods: [{ from: '2026-12-08', to: '2026-12-14' }] }));
 });
+
+it('son bakım km ve araca özel aralık kaydedilir; boş aralık ortak ayarı kullanır', async () => {
+  const onSave = vi.fn(async () => {});
+  render(<VehicleForm vehicle={existing} vehicles={[existing]} today="2026-12-19" onSave={onSave} onClose={() => {}} />);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Son bakım km'si"), '40000');
+  await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+  expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ lastServiceKm: 40000 }));
+  expect((onSave.mock.calls[0] as unknown as [Vehicle])[0].serviceIntervalKm).toBeUndefined();
+  await user.type(screen.getByLabelText('Bu araca özel bakım aralığı (km)'), '15000');
+  await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+  expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ lastServiceKm: 40000, serviceIntervalKm: 15000 }));
+});

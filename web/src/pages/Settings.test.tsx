@@ -27,6 +27,20 @@ describe('Ayarlar', () => {
     expect(list()).toHaveLength(4);
   });
 
+  it('bakım aralığını ve uyarı mesafesini kaydeder', async () => {
+    const store = await renderWithStore(<Settings />, 'yetkili');
+    const user = userEvent.setup();
+    const aralik = await screen.findByLabelText('Bakım aralığı (km)');
+    expect(aralik).toHaveValue('10000');
+    await user.clear(aralik); await user.type(aralik, '15000');
+    const uyari = screen.getByLabelText('Kaç km kala uyarılsın');
+    await user.clear(uyari); await user.type(uyari, '500');
+    await user.click(screen.getByRole('button', { name: 'Bakım ayarlarını kaydet' }));
+    let s: { serviceIntervalKm?: number; serviceWarnKm?: number } = {};
+    store.watchSettings((x) => { s = x; })();
+    expect(s).toMatchObject({ serviceIntervalKm: 15000, serviceWarnKm: 500 });
+  });
+
   it('bildirim saatini kaydeder', async () => {
     const store = await renderWithStore(<Settings />, 'yetkili');
     const user = userEvent.setup();

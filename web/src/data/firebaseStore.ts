@@ -125,6 +125,9 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
     },
 
     watchVehicles: (cb) => onSnapshot(collection(db, 'vehicles'), (s) => cb(s.docs.map((d) => d.data() as Vehicle))),
+    // Son km'ler: zamanlanmış iş yıkamalardan bakim/{plaka} belgelerine yazar (≤ 30 dk gecikmeli)
+    watchLastKms: (cb) => onSnapshot(collection(db, 'bakim'), (s) => cb(new Map(
+      s.docs.filter((d) => typeof d.data().km === 'number').map((d) => [d.id, d.data().km as number])))),
     saveVehicle: (v) => setDoc(doc(db, 'vehicles', v.plateNorm), v),
     deactivateVehicle: (p, today) => updateDoc(doc(db, 'vehicles', p), { active: false, deactivatedDate: today }),
     async reactivateVehicle(p, today) {
@@ -166,6 +169,8 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
       (s) => cb({
         notifyTime: (s.data()?.notifyTime as string) ?? DEFAULT_NOTIFY_TIME,
         checklist: Array.isArray(s.data()?.checklist) ? (s.data()!.checklist as string[]) : [...DEFAULT_CHECKLIST],
+        ...(typeof s.data()?.serviceIntervalKm === 'number' ? { serviceIntervalKm: s.data()!.serviceIntervalKm as number } : {}),
+        ...(typeof s.data()?.serviceWarnKm === 'number' ? { serviceWarnKm: s.data()!.serviceWarnKm as number } : {}),
       })),
     saveSettings: (s: Partial<Settings>) => setDoc(doc(db, 'settings', 'app'), s, { merge: true }),
     async setHoliday(date, holiday) {
