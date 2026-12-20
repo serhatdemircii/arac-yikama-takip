@@ -1,4 +1,5 @@
-import type { VehicleStat } from '@ayt/shared';
+import { formatPlate } from '@ayt/shared';
+import type { Vehicle, VehicleStat, Visit } from '@ayt/shared';
 
 export type Sheet = (string | number)[][];
 
@@ -6,6 +7,19 @@ export function toSheetRows(stats: VehicleStat[]): Sheet {
   return [
     ['Plaka', 'Sahibi', 'Beklenen', 'Yıkanan', 'Yıkanmayan', 'Yıkanma Oranı (%)'],
     ...stats.map((s) => [s.plate, s.ownerName, s.expected, s.arrived, s.missed, Math.round(s.rate * 100)]),
+  ];
+}
+
+/** Her yıkama bir satır: tarih sırasıyla, km ve yapılan kontrol maddeleriyle */
+export function toVisitRows(visits: Visit[], vehicles: Vehicle[]): Sheet {
+  const byPlate = new Map(vehicles.map((v) => [v.plateNorm, v]));
+  const sorted = [...visits].sort((a, b) => a.date.localeCompare(b.date) || a.plateNorm.localeCompare(b.plateNorm));
+  return [
+    ['Tarih', 'Plaka', 'Sahibi', 'Yıkayan', 'Km', 'Yapılanlar'],
+    ...sorted.map((v) => {
+      const car = byPlate.get(v.plateNorm);
+      return [v.date, car?.plate ?? formatPlate(v.plateNorm), car?.ownerName ?? '', v.washedByName ?? '', v.km ?? '', (v.checks ?? []).join(', ')];
+    }),
   ];
 }
 

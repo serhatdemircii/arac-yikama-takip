@@ -31,6 +31,8 @@ export interface DataStore {
   markArrived(date: string, plateNorm: string, uid: string, washer?: WasherRef, details?: WashDetails): Promise<void>;
   /** Aracın verilen tarihten önceki son km kaydı (tablet/demo; Firebase'de yok) */
   lastKm?(plateNorm: string, beforeDate: string): number | null;
+  /** Her aracın en son km kaydı (plaka → km); tablet/demo */
+  watchLastKms?(cb: (m: Map<string, number>) => void): Unsub;
   /** Yalnız yetkili: kaydın yıkayanını düzeltir */
   setWasher(date: string, plateNorm: string, washer: WasherRef, uid: string): Promise<void>;
   watchWashers(cb: (ws: Washer[]) => void): Unsub;

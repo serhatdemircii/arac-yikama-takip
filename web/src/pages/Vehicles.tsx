@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { foldTr, istanbulDate, normalizePlate, WEEKDAY_SHORT } from '@ayt/shared';
 import type { Vehicle } from '@ayt/shared';
 import { useAuth } from '../auth/AuthProvider';
-import { useStore, useVehicles } from '../data/StoreContext';
+import { useLastKms, useStore, useVehicles } from '../data/StoreContext';
 import { Icon } from '../Icon';
 import { Modal } from '../Modal';
 import { useConfirm } from '../Confirm';
@@ -14,6 +14,7 @@ export function Vehicles() {
   const { user } = useAuth();
   const admin = user?.role === 'admin';
   const vehicles = useVehicles();
+  const lastKms = useLastKms();
   const today = istanbulDate(store.now());
   const [q, setQ] = useState('');
   const [showPassive, setShowPassive] = useState(false);
@@ -53,7 +54,7 @@ export function Vehicles() {
             <span className="plate">{v.plate}</span>
             <div className="main">
               <div className="sub" style={{ marginTop: 0, color: 'var(--text)' }}>{v.ownerName || '—'}</div>
-              <div className="sub">{v.washDays.map((d) => WEEKDAY_SHORT[d]).join(', ')}{v.note ? ` · ${v.note}` : ''}</div>
+              <div className="sub">{v.washDays.map((d) => WEEKDAY_SHORT[d]).join(', ')}{v.note ? ` · ${v.note}` : ''}{lastKms.has(v.plateNorm) ? ` · Son km: ${lastKms.get(v.plateNorm)!.toLocaleString('tr-TR')}` : ''}</div>
             </div>
             {v.ownerPhone && <a className="btn small" href={`tel:${v.ownerPhone}`} aria-label="Ara"><Icon name="phone" size={16} /></a>}
             {admin && v.active && <button className="btn small" onClick={() => setEditing(v)}>Düzenle</button>}

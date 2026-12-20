@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Settings } from './Settings';
@@ -9,6 +9,24 @@ function first<T>(watch: (cb: (v: T) => void) => () => void): T {
 }
 
 describe('Ayarlar', () => {
+  it('yıkama kontrol listesine madde ekler ve siler', async () => {
+    const store = await renderWithStore(<Settings />, 'yetkili');
+    const user = userEvent.setup();
+    const list = () => first<{ checklist: string[] }>((cb) => store.watchSettings(cb)).checklist;
+    await user.type(await screen.findByLabelText('Yeni madde'), 'Lastik basıncı');
+    await user.click(screen.getByRole('button', { name: 'Madde ekle' }));
+    expect(list()).toEqual(['Silecek suyu', 'İçme suyu', 'İç yıkama', 'Dış yıkama', 'Lastik basıncı']);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await user.click(screen.getByRole('button', { name: 'İçme suyu maddesini sil' }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/İçme suyu/));
+    confirm.mockRestore();
+    expect(list()).toEqual(['Silecek suyu', 'İç yıkama', 'Dış yıkama', 'Lastik basıncı']);
+    await user.type(screen.getByLabelText('Yeni madde'), 'iç yıkama');
+    await user.click(screen.getByRole('button', { name: 'Madde ekle' }));
+    expect(await screen.findByText('Bu madde zaten var.')).toBeInTheDocument();
+    expect(list()).toHaveLength(4);
+  });
+
   it('bildirim saatini kaydeder', async () => {
     const store = await renderWithStore(<Settings />, 'yetkili');
     const user = userEvent.setup();

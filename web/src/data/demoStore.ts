@@ -3,7 +3,7 @@ import {
 } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit, Weekday } from '@ayt/shared';
 import type { AppUser, DataStore, Settings, Unsub } from './store';
-import { lastKmOf } from './localStore';
+import { lastKmOf, latestKms } from './localStore';
 
 const STAFF: AppUser[] = [
   { uid: 'demo-staff', name: 'Demo Personel', role: 'staff', email: 'personel' },
@@ -165,6 +165,7 @@ export function createDemoStore(
         ...(details ? { km: details.km, checks: [...details.checks] } : {}) }); save();
     },
     lastKm: (plateNorm, beforeDate) => lastKmOf(state.visits, plateNorm, beforeDate),
+    watchLastKms: (cb) => watch(() => latestKms(state.visits), cb),
     async setWasher(date, plateNorm, washer) {
       state.visits = state.visits.map((v) => v.date === date && v.plateNorm === plateNorm ? { ...v, washedBy: washer.uid, washedByName: washer.name } : v); save();
     },

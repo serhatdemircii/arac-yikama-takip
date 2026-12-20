@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { datesBetween, istanbulDate, ownerReport, periodReport, summarizeDay, washerReport, worstOffenders } from '@ayt/shared';
 import type { DayInfo, Visit } from '@ayt/shared';
 import { useStore, useVehicles, useWashers } from '../data/StoreContext';
-import { downloadXlsx, toSheetRows } from '../lib/exportXlsx';
+import { downloadXlsx, toSheetRows, toVisitRows } from '../lib/exportXlsx';
 import { PRESET_LABELS, rangePreset, type Preset } from '../lib/ranges';
 import { Icon } from '../Icon';
 import { Ring } from '../Ring';
@@ -71,6 +71,7 @@ export function Reports() {
       'Kişiler': [['Kişi', 'Araç', 'Beklenen', 'Yıkanan', 'Yıkanmayan', 'Yıkanma Oranı (%)'],
         ...computed.owners.map((o) => [o.ownerName, o.vehicles, o.expected, o.arrived, o.missed, Math.round(o.rate * 100)])],
       'Sık Aksatanlar': toSheetRows(computed.worst),
+      'Yıkamalar': toVisitRows(data!.visits, vehicles!),
       'Personel': [['Personel', 'Yıkadığı', 'Çalıştığı gün', 'Günlük ort.', 'En yoğun gün', 'O gün'],
         ...computed.staff.map((w) => [w.name, w.washed, w.daysWorked, w.perDay, w.busiestDate ?? '', w.busiestCount])],
     });

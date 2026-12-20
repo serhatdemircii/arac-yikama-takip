@@ -62,6 +62,17 @@ function withDefaults(d: State): State {
   return { ...e, ...d, settings: { ...e.settings, ...d.settings } };
 }
 
+/** Her aracın en son tarihli km kaydı */
+export function latestKms(visits: { date: string; plateNorm: string; km?: number }[]): Map<string, number> {
+  const best = new Map<string, { date: string; km: number }>();
+  for (const v of visits) {
+    if (v.km === undefined) continue;
+    const b = best.get(v.plateNorm);
+    if (!b || v.date > b.date) best.set(v.plateNorm, { date: v.date, km: v.km });
+  }
+  return new Map([...best].map(([p, b]) => [p, b.km]));
+}
+
 /** Aracın verilen tarihten önceki en son km kaydı */
 export function lastKmOf(visits: { date: string; plateNorm: string; km?: number }[], plateNorm: string, beforeDate: string): number | null {
   let best: { date: string; km: number } | null = null;
@@ -160,6 +171,7 @@ export async function createLocalStore(opts: {
       await save();
     },
     lastKm: (plateNorm, beforeDate) => lastKmOf(state.visits, plateNorm, beforeDate),
+    watchLastKms: (cb) => watch(() => latestKms(state.visits), cb),
     async setWasher(date, plateNorm, washer) {
       state.visits = state.visits.map((v) => v.date === date && v.plateNorm === plateNorm ? { ...v, washedBy: washer.uid, washedByName: washer.name } : v);
       await save();

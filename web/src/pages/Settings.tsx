@@ -9,6 +9,7 @@ import { Modal } from '../Modal';
 import { useConfirm } from '../Confirm';
 import { formatDateTr } from './DayView';
 import { LocalSettings } from './LocalSettings';
+import { ChecklistCard } from './ChecklistCard';
 
 const ROLE_LABEL: Record<Role, string> = { admin: 'Yetkili', staff: 'Personel' };
 
@@ -69,7 +70,7 @@ export function Settings() {
 
   return (
     <div>
-      <div className="page-head"><div><h1>Ayarlar</h1><div className="sub-title">Bildirimler, tatiller ve personel</div></div></div>
+      <div className="page-head"><div><h1>Ayarlar</h1><div className="sub-title">Bildirimler, kontrol listesi, tatiller ve personel</div></div></div>
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}><Icon name="bell" /> Bildirimler</h2>
@@ -92,6 +93,8 @@ export function Settings() {
           <button className="btn block" onClick={simulate}>Gün sonu bildirimini şimdi dene</button>
         )}
       </div>
+
+      <ChecklistCard />
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Tatil günleri</h2>
