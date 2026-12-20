@@ -6,6 +6,7 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { runEndOfDay } from './endOfDay';
 import { runServiceCheck } from './serviceCheck';
 import { runNewVehicleCheck } from './newVehicles';
+import { runPhotoCleanup } from './photoCleanup';
 
 export interface ServiceAccount { project_id: string; client_email?: string; private_key?: string }
 
@@ -32,5 +33,7 @@ export async function main(): Promise<void> {
   const bakim = await runServiceCheck(getFirestore(), getMessaging(), new Date());
   const yeni = await runNewVehicleCheck(getFirestore(), getMessaging());
   if (yeni.notified) console.log(`Yeni araç bildirimi gönderildi (${yeni.notified} araç).`);
+  const foto = await runPhotoCleanup(getFirestore(), new Date());
+  if (foto.deleted) console.log(`Saklama süresi dolan ${foto.deleted} yıkama fotoğrafı silindi.`);
   console.log(bakim.notified ? `Bakım uyarısı gönderildi (${bakim.notified} araç).` : 'Bakım uyarısı gerektiren araç yok.');
 }
