@@ -26,10 +26,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Numara env ile verilirse adım başlığında gizlenmeden yazılır; olay dosyasından okunur.
       - name: Numarayı gizle
-        env:
-          TELEFON: ${{ inputs.telefon }}
         run: |
+          TELEFON=$(jq -r '.inputs.telefon // ""' "$GITHUB_EVENT_PATH")
           echo "::add-mask::$TELEFON"
           D=$(printf '%s' "$TELEFON" | tr -cd '0-9'); [ -n "$D" ] && echo "::add-mask::$D"; true
       - uses: actions/checkout@v4
