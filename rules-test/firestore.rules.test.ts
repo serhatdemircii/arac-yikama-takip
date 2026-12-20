@@ -48,6 +48,13 @@ describe('firestore kuralları', () => {
     await assertSucceeds(getDoc(doc(yeni, 'users/yeni')));
     await assertFails(getDoc(doc(yeni, 'users/staff1')));
   });
+  it('bakım takibini üyeler okur, girişsiz okunmaz, yönetici dahil kimse yazamaz', async () => {
+    await assertSucceeds(getDoc(doc(staff(), 'bakim/34ABC123')));
+    await assertSucceeds(getDoc(doc(admin(), 'bakim/34ABC123')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'bakim/34ABC123')));
+    await assertFails(setDoc(doc(admin(), 'bakim/34ABC123'), { km: 1 }));
+    await assertFails(setDoc(doc(staff(), 'bakim/34ABC123'), { km: 1 }));
+  });
   it('sürüm bilgisini herkes okur (giriş ekranında güncelleme), kimse yazamaz', async () => {
     await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'meta/surum')));
     await assertFails(setDoc(doc(admin(), 'meta/surum'), { versionCode: 9 }));

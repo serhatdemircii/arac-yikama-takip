@@ -30,20 +30,20 @@ export async function runEndOfDay(db: Firestore, messaging: Messenger, now: Date
   await dayRef.set({ summary, notifiedAt: FieldValue.serverTimestamp() }, { merge: true });
   if (summary.holiday || summary.expected === 0) return 'sent';
 
+  await sendToAdmins(db, messaging, { title: NOTIFY_TITLE, body: notificationBody(summary) }, { url: `/gun/${date}` });
+  return 'sent';
+}
+
+/** Yöneticilerin telefonlarına gönderir; geçersiz jetonları siler. Jeton yoksa bir şey yapmaz. */
+export async function sendToAdmins(db: Firestore, messaging: Messenger, notification: { title: string; body: string }, data: Record<string, string>): Promise<void> {
   const admins = await db.collection('users').where('role', '==', 'admin').get();
   const owners = new Map<string, string>();
   for (const u of admins.docs) for (const t of (u.data().fcmTokens ?? []) as string[]) owners.set(t, u.id);
   const tokens = [...owners.keys()];
-  if (tokens.length === 0) return 'sent';
-
-  const res = await messaging.sendEachForMulticast({
-    tokens,
-    notification: { title: NOTIFY_TITLE, body: notificationBody(summary) },
-    data: { url: `/gun/${date}` },
-  });
+  if (tokens.length === 0) return;
+  const res = await messaging.sendEachForMulticast({ tokens, notification, data });
   await Promise.all(res.responses.map((r, i) => {
     if (r.success || r.error?.code !== 'messaging/registration-token-not-registered') return null;
     return db.doc(`users/${owners.get(tokens[i])}`).update({ fcmTokens: FieldValue.arrayRemove(tokens[i]) });
   }));
-  return 'sent';
 }

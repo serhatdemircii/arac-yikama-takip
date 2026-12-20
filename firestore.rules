@@ -45,6 +45,11 @@ service cloud.firestore {
       allow delete: if isAdmin() || (member() && resource.data.dayKey == todayKey() && resource.data.markedBy == request.auth.uid);
     }
 
+    // Bakım takibi (son km, gönderilen uyarı): yalnız GitHub iş akışı (hizmet hesabı) yazar
+    match /bakim/{plate} {
+      allow read: if member();
+    }
+
     match /days/{date} {
       allow read: if member();
       // istemci yalnız tatil alanını yazar; özet ve bildirim zamanı yalnız sunucuda

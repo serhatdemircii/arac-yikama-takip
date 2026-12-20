@@ -1,6 +1,8 @@
-# Gün sonu bildirimi: yıkanmamış araçları yöneticinin telefonuna bildirir.
+# Gün sonu bildirimi ve bakım uyarısı: yıkanmamış araçları ve bakımı yaklaşan/gelen araçları
+# yöneticinin telefonuna bildirir.
 # Kartsız Firebase'de zamanlayıcı olmadığı için GitHub her gün İstanbul saatiyle
-# 15:00–23:30 arası yarım saatte bir çalıştırır; bildirim, uygulamadaki saat geçince bir kez gider.
+# 07:00–23:30 arası yarım saatte bir çalıştırır; gün sonu bildirimi uygulamadaki saat geçince bir kez,
+# bakım uyarısı her araç için eşik başına bir kez gider.
 # Gerekli gizli: FIREBASE_SERVICE_ACCOUNT (yoksa sessizce atlanır).
 # Not: GitHub zamanlanmış işleri birkaç dakika (bazen daha fazla) geç çalıştırabilir ve depoda
 # 60 gün hiç değişiklik olmazsa durdurur; Actions sekmesinden yeniden açılır.
@@ -8,7 +10,7 @@ name: Gün sonu bildirimi
 
 on:
   schedule:
-    - cron: '*/30 12-20 * * *'
+    - cron: '*/30 4-20 * * *'
   workflow_dispatch:
 
 permissions:
