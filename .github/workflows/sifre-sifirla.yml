@@ -2,6 +2,8 @@
 #  1) Settings → Secrets and variables → Actions → YENI_SIFRE adında gizli oluşturun (ya da güncelleyin),
 #     değerine kişinin yeni şifresini yazın (en az 6 karakter).
 #  2) Actions → "Şifre sıfırla" → Run workflow → kişinin telefon numarasını yazın.
+#     Yönetici hesabı ilk kurulumda e-postayla açıldıysa "Yönetici hesabı" kutusunu işaretleyin:
+#     hesap bu numaraya bağlanır, sonra numarayla giriş yapılır.
 # Depo herkese açık olduğu için şifre ve numara hiçbir sayfada gösterilmez.
 name: Şifre sıfırla
 
@@ -11,6 +13,10 @@ on:
       telefon:
         description: "Şifresi değiştirilecek kişinin telefon numarası (ör. 0533 111 22 33)"
         required: true
+      yonetici:
+        description: "Yönetici hesabı (ilk kurulumda e-postayla açıldıysa bu numaraya bağlanır)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,8 +41,9 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           YENI_SIFRE: ${{ secrets.YENI_SIFRE }}
           TELEFON: ${{ inputs.telefon }}
+          YONETICI: ${{ inputs.yonetici }}
         run: |
           D="$RUNNER_TEMP/s"; mkdir -p "$D"
           npm install --prefix "$D" --no-save --no-audit --no-fund firebase-admin@13.10.0 esbuild@0.24.2 >/dev/null
           "$D/node_modules/.bin/esbuild" functions/src/sifreSifirlaCli.ts --bundle --platform=node --target=node20 --format=esm --external:firebase-admin --outfile="$D/sifre.mjs" --log-level=warning
-          node "$D/sifre.mjs" "$TELEFON"
+          node "$D/sifre.mjs" "$TELEFON" "$YONETICI"

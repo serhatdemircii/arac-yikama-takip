@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkNewPassword, resetTarget } from '../src/sifreSifirla';
+import { checkNewPassword, pickAdminToBind, resetTarget } from '../src/sifreSifirla';
 
 describe('şifre sıfırlama', () => {
   it('telefon numarasını hesap kimliğine çevirir, geçersizi reddeder', () => {
@@ -10,5 +10,18 @@ describe('şifre sıfırlama', () => {
     expect(() => checkNewPassword(undefined)).toThrow('YENI_SIFRE gizlisi yok');
     expect(() => checkNewPassword('12345')).toThrow('en az 6 karakter');
     expect(checkNewPassword('  gizli123  ')).toBe('gizli123');
+  });
+});
+
+describe('e-postayla açılmış yönetici hesabını numaraya bağlama', () => {
+  it('telefonla açılmamış tek yöneticiyi seçer', () => {
+    expect(pickAdminToBind([
+      { uid: 'a', email: 'patron@firma.com' },
+      { uid: 'b', email: '905331112233@tel.yikamatakip.app' },
+    ])).toBe('a');
+  });
+  it('böyle yönetici yoksa ya da birden çoksa durur', () => {
+    expect(() => pickAdminToBind([{ uid: 'b', email: '905331112233@tel.yikamatakip.app' }])).toThrow('e-postayla açılmış yönetici hesabı bulunamadı');
+    expect(() => pickAdminToBind([{ uid: 'a', email: 'x@y.com' }, { uid: 'c', email: 'z@y.com' }])).toThrow('birden çok');
   });
 });
