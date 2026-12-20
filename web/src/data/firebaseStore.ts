@@ -148,6 +148,13 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
     },
     watchLastKms: (cb) => onSnapshot(collection(db, 'bakim'), (s) => cb(new Map(
       s.docs.filter((d) => typeof d.data().km === 'number').map((d) => [d.id, d.data().km as number])))),
+    async deleteVehicles(plates) {
+      for (let i = 0; i < plates.length; i += 400) {
+        const b = writeBatch(db);
+        for (const p of plates.slice(i, i + 400)) b.delete(doc(db, 'vehicles', p));
+        await b.commit();
+      }
+    },
     saveVehicle: (v) => setDoc(doc(db, 'vehicles', v.plateNorm), v),
     deactivateVehicle: (p, today) => updateDoc(doc(db, 'vehicles', p), { active: false, deactivatedDate: today }),
     async reactivateVehicle(p, today) {

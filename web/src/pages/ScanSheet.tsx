@@ -98,7 +98,8 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
   }
 
   function verdict(v: Vehicle) {
-    if (!isExpected(v, date)) return <p className="notice">{isToday ? 'Bu aracın bugün yıkama günü değil.' : 'Bu aracın bu tarihte yıkama günü değil.'}</p>;
+    // günü belirsiz araç (yıkama günü seçilmemiş) her gün yıkanabilir
+    if (v.washDays.length > 0 && !isExpected(v, date)) return <p className="notice">{isToday ? 'Bu aracın bugün yıkama günü değil.' : 'Bu aracın bu tarihte yıkama günü değil.'}</p>;
     if (arrived.has(v.plateNorm)) return <p className="ok-notice">Bu araç zaten işaretli.</p>;
     return <button className="btn primary block big" disabled={busy} onClick={() => mark(v)}>Kontrole geç</button>;
   }
@@ -183,7 +184,6 @@ function QuickAdd({ plateNorm, date, vehicles, onSave }: { plateNorm: string; da
     const norm = normalizePlate(plate);
     if (!isValidPlate(norm)) return setError('Geçersiz plaka');
     if (vehicles.some((v) => v.plateNorm === norm)) return setError('Bu plaka zaten kayıtlı');
-    if (washDays.length === 0) return setError('En az bir yıkama günü seçin');
     setBusy(true);
     try {
       await onSave({ plateNorm: norm, plate: formatPlate(norm), ownerName: ownerName.trim(), ownerPhone: ownerPhone.trim(),

@@ -56,6 +56,7 @@ describe('firestore kuralları', () => {
     await assertFails(setDoc(doc(staff(), 'vehicles/06AB1234'), { ...yeni, lastServiceKm: 5 }));
     await assertFails(setDoc(doc(staff(), 'vehicles/06AB9999'), yeni));
     await assertFails(setDoc(doc(staff(), 'vehicles/06AB1234'), { ...yeni, active: false }));
+    await assertSucceeds(setDoc(doc(staff(), 'vehicles/06AB5678'), { ...yeni, plateNorm: '06AB5678', washDays: [] }));
     await assertSucceeds(setDoc(doc(staff(), 'vehicles/06AB1234'), yeni));
     await assertFails(setDoc(doc(staff(), 'vehicles/06AB1234'), { ...yeni, ownerName: 'Veli' }));
     await assertFails(setDoc(doc(staff(), 'vehicles/34ABC123'), { ...yeni, plateNorm: '34ABC123', plate: '34 ABC 123' }));

@@ -146,6 +146,10 @@ export async function createLocalStore(opts: {
     async signOut() { unlocked = false; notify(); },
 
     watchVehicles: (cb) => watch(() => [...state.vehicles], cb),
+    async deleteVehicles(plates) {
+      const del = new Set(plates);
+      state.vehicles = state.vehicles.filter((v) => !del.has(v.plateNorm)); await save();
+    },
     async saveVehicle(v) { state.vehicles = [...state.vehicles.filter((x) => x.plateNorm !== v.plateNorm), v]; await save(); },
     async deactivateVehicle(plateNorm, today) {
       state.vehicles = state.vehicles.map((v) => v.plateNorm === plateNorm ? { ...v, active: false, deactivatedDate: today } : v); await save();

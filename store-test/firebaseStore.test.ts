@@ -71,6 +71,11 @@ describe('Firebase veri katmanı (kartsız)', () => {
       active: true, createdDate: today, deactivatedDate: null, addedBy: me.uid, addedByName: me.name, addedNotified: false };
     await ali.saveVehicle(yeni);
     await expect(ali.saveVehicle({ ...yeni, ownerName: 'Değişti' })).rejects.toThrow();
+    // silme: yalnız yönetici (toplu)
+    await expect(ali.deleteVehicles(['06AB1234'])).rejects.toThrow();
+    await boss.deleteVehicles(['06AB1234', '34ABC123']);
+    const left = await new Promise<Vehicle[]>((r) => { const off = boss.watchVehicles((vs) => { if (!vs.some((v) => v.plateNorm === '06AB1234')) { queueMicrotask(() => off()); r(vs); } }); });
+    expect(left.map((v) => v.plateNorm)).not.toContain('34ABC123');
   });
 
   it('yönetici rol değiştirir ve erişimi kaldırır', async () => {

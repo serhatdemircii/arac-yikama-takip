@@ -25,12 +25,11 @@ describe('VehicleForm', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('gün seçilmezse uyarır', async () => {
+  it('yıkama günü seçmeden de kaydeder (günü belirsiz araç)', async () => {
     const { onSave, user } = setup();
     await user.type(screen.getByLabelText('Plaka'), '06 A 1234');
     await user.click(screen.getByRole('button', { name: 'Kaydet' }));
-    expect(screen.getByText('En az bir yıkama günü seçin')).toBeInTheDocument();
-    expect(onSave).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ plateNorm: '06A1234', washDays: [] }));
   });
 
   it('kayıtlı plakayı tekrar eklemez', async () => {

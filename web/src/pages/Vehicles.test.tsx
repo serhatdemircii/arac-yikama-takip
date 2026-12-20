@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Vehicle } from '@ayt/shared';
@@ -47,4 +47,47 @@ it('personelin eklediği araçta etiket görünür', async () => {
   await store.saveVehicle({ plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'Mehmet', ownerPhone: '', note: '', washDays: [1],
     active: true, createdDate: '2026-12-01', deactivatedDate: null, addedBy: 'st-ali', addedByName: 'Ali Kaya', addedNotified: false });
   expect(await screen.findByText('Personel ekledi: Ali Kaya')).toBeInTheDocument();
+});
+
+it('günü belirsiz araçta "Günü belirsiz" yazar', async () => {
+  const store = await renderWithStore(<Vehicles />, 'yetkili');
+  await store.saveVehicle({ plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'Havuz', ownerPhone: '', note: '', washDays: [],
+    active: true, createdDate: '2026-12-01', deactivatedDate: null });
+  expect(await screen.findByText(/Günü belirsiz/)).toBeInTheDocument();
+});
+
+it('araçlar toplu seçilip silinir', async () => {
+  const store = await renderWithStore(<Vehicles />, 'yetkili');
+  let vs: Vehicle[] = [];
+  store.watchVehicles((x) => { vs = x; })();
+  const [a, b] = vs.filter((v) => v.active).sort((x, y) => x.plateNorm.localeCompare(y.plateNorm));
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Seç' }));
+  await user.click(screen.getByRole('checkbox', { name: `${a.plate} seç` }));
+  await user.click(screen.getByRole('checkbox', { name: `${b.plate} seç` }));
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  await user.click(screen.getByRole('button', { name: 'Seçilenleri sil (2)' }));
+  expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^2 araç silinsin mi\?/));
+  confirm.mockRestore();
+  store.watchVehicles((x) => { vs = x; })();
+  expect(vs.some((v) => v.plateNorm === a.plateNorm || v.plateNorm === b.plateNorm)).toBe(false);
+});
+
+it('tümünü seç, düzenleme ekranından tek araç sil', async () => {
+  const store = await renderWithStore(<Vehicles />, 'yetkili');
+  let vs: Vehicle[] = [];
+  store.watchVehicles((x) => { vs = x; })();
+  const a = vs.filter((v) => v.active).sort((x, y) => x.plateNorm.localeCompare(y.plateNorm))[0];
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Seç' }));
+  await user.click(screen.getByRole('button', { name: 'Tümünü seç' }));
+  expect(screen.getByRole('button', { name: /^Seçilenleri sil \(\d+\)$/ })).toBeEnabled();
+  await user.click(screen.getByRole('button', { name: 'Vazgeç' }));
+  await user.click(screen.getAllByRole('button', { name: 'Düzenle' })[0]);
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  await user.click(await screen.findByRole('button', { name: 'Aracı sil' }));
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining(`${a.plate} silinsin mi?`));
+  confirm.mockRestore();
+  store.watchVehicles((x) => { vs = x; })();
+  expect(vs.some((v) => v.plateNorm === a.plateNorm)).toBe(false);
 });

@@ -24,6 +24,20 @@ export function Vehicles() {
   const settings = useSettings();
   const cfg = { intervalKm: settings?.serviceIntervalKm ?? DEFAULT_SERVICE_INTERVAL_KM, warnKm: settings?.serviceWarnKm ?? DEFAULT_SERVICE_WARN_KM };
   const [serviced, setServiced] = useState<Vehicle | null>(null);
+  // toplu seçim (silme)
+  const [selecting, setSelecting] = useState(false);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const toggleSel = (p: string) => setSel((s) => { const n = new Set(s); if (n.has(p)) n.delete(p); else n.add(p); return n; });
+  const stopSelecting = () => { setSelecting(false); setSel(new Set()); };
+  async function removeVehicles(plates: string[]) {
+    const n = plates.length;
+    const text = n === 1
+      ? `${vehicles?.find((v) => v.plateNorm === plates[0])?.plate ?? 'Araç'} silinsin mi? Geçmiş yıkama kayıtları raporlarda kalır. Geri alınamaz.`
+      : `${n} araç silinsin mi? Geçmiş yıkama kayıtları raporlarda kalır. Geri alınamaz.`;
+    if (!(await ask(text))) return false;
+    await store.deleteVehicles(plates);
+    return true;
+  }
 
   const list = useMemo(() => {
     if (!vehicles) return [];
@@ -43,6 +57,7 @@ export function Vehicles() {
       <div className="page-head">
         <div><h1>Araçlar</h1><div className="sub-title">{activeCount} aktif araç</div></div>
         <span className="spacer" />
+        {admin && !selecting && <button className="btn small" onClick={() => setSelecting(true)}>Seç</button>}
         {admin && <button className="btn small" onClick={() => setImporting(true)}>Excel'den yükle</button>}
         {admin && <button className="btn small primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Ekle</button>}
       </div>
@@ -51,13 +66,23 @@ export function Vehicles() {
         <button className={!showPassive ? 'on' : ''} onClick={() => setShowPassive(false)}>Aktif</button>
         <button className={showPassive ? 'on' : ''} onClick={() => setShowPassive(true)}>Pasif</button>
       </div>
+      {selecting && (
+        <div className="row select-bar" style={{ gap: 8, margin: '10px 0' }}>
+          <button className="btn small" onClick={() => setSel(new Set(list.map((v) => v.plateNorm)))}>Tümünü seç</button>
+          <button className="btn small danger" disabled={sel.size === 0}
+            onClick={async () => { if (await removeVehicles([...sel])) stopSelecting(); }}>Seçilenleri sil ({sel.size})</button>
+          <span className="spacer" />
+          <button className="btn small" onClick={stopSelecting}>Vazgeç</button>
+        </div>
+      )}
       <div className="list">
         {list.map((v) => { const st = serviceStatus(v, lastKms.get(v.plateNorm) ?? null, cfg); return (
           <div className="item" key={v.plateNorm}>
+            {selecting && <input type="checkbox" className="sel-box" aria-label={`${v.plate} seç`} checked={sel.has(v.plateNorm)} onChange={() => toggleSel(v.plateNorm)} />}
             <span className="plate">{v.plate}</span>
             <div className="main">
               <div className="sub" style={{ marginTop: 0, color: 'var(--text)' }}>{v.ownerName || '—'}</div>
-              <div className="sub">{v.washDays.map((d) => WEEKDAY_SHORT[d]).join(', ')}{v.note ? ` · ${v.note}` : ''}{lastKms.has(v.plateNorm) ? ` · Son km: ${lastKms.get(v.plateNorm)!.toLocaleString('tr-TR')}` : ''}</div>
+              <div className="sub">{v.washDays.length ? v.washDays.map((d) => WEEKDAY_SHORT[d]).join(', ') : 'Günü belirsiz'}{v.note ? ` · ${v.note}` : ''}{lastKms.has(v.plateNorm) ? ` · Son km: ${lastKms.get(v.plateNorm)!.toLocaleString('tr-TR')}` : ''}</div>
               {v.addedBy && <div className="sub"><span className="pill blue">Personel ekledi: {v.addedByName || 'personel'}</span></div>}
               {v.active && st.state === 'soon' && <div className="sub service-soon">🔧 Bakıma {st.remaining!.toLocaleString('tr-TR')} km kaldı</div>}
               {v.active && st.state === 'due' && <div className="sub service-due" role="status">Bakım zamanı geçti</div>}
@@ -66,7 +91,7 @@ export function Vehicles() {
               <button className="btn small" aria-label={`${v.plate} bakım yapıldı`} onClick={() => setServiced(v)}>Bakım yapıldı</button>
             )}
             {v.ownerPhone && <a className="btn small" href={`tel:${v.ownerPhone}`} aria-label="Ara"><Icon name="phone" size={16} /></a>}
-            {admin && v.active && <button className="btn small" onClick={() => setEditing(v)}>Düzenle</button>}
+            {admin && v.active && !selecting && <button className="btn small" onClick={() => setEditing(v)}>Düzenle</button>}
             {admin && !v.active && <button className="btn small" onClick={() => store.reactivateVehicle(v.plateNorm, today)}>Aktif et</button>}
           </div>
         ); })}
@@ -83,6 +108,11 @@ export function Vehicles() {
                 await store.deactivateVehicle(editing.plateNorm, today); setEditing(null);
               }
             }}>Pasife al</button>
+          )}
+          {editing !== 'new' && (
+            <button className="btn danger block" style={{ marginTop: 8 }} onClick={async () => {
+              if (await removeVehicles([editing.plateNorm])) setEditing(null);
+            }}>Aracı sil</button>
           )}
         </Modal>
       )}

@@ -33,6 +33,8 @@ export interface DataStore {
   deactivateVehicle(plateNorm: string, today: string): Promise<void>;
   reactivateVehicle(plateNorm: string, today: string): Promise<void>;
   importVehicles(vs: Vehicle[]): Promise<void>;
+  /** Yalnız yönetici: araçları siler (geçmiş yıkama kayıtları kalır) */
+  deleteVehicles(plateNorms: string[]): Promise<void>;
 
   watchVisits(date: string, cb: (vs: Visit[]) => void): Unsub;
   watchDay(date: string, cb: (d: DayInfo) => void): Unsub;

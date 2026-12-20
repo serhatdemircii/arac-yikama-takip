@@ -63,7 +63,8 @@ export function parseVehicleRows(
     const plate = formatPlate(plateNorm);
     if (existing.has(plateNorm)) return void errors.push({ row, message: `Bu plaka zaten kayıtlı: ${plate}` });
     if (seen.has(plateNorm)) return void errors.push({ row, message: `Yinelenen plaka: ${plate}` });
-    const washDays = parseWashDays(r.days);
+    // gün boşsa günü belirsiz araç (yönetici o gün atar ya da istendiğinde yıkanır)
+    const washDays = r.days ? parseWashDays(r.days) : [];
     if (!washDays) return void errors.push({ row, message: `Yıkama günü okunamadı: ${r.days}` });
     seen.add(plateNorm);
     vehicles.push({

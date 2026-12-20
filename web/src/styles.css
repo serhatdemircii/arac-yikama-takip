@@ -272,3 +272,4 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .assign-counts { margin-top: 8px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .check-row { cursor: pointer; }
 .check-row.on { background: var(--primary-soft, #e8f0fb); }
+.sel-box { width: 22px; height: 22px; margin-right: 4px; flex: none; }

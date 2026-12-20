@@ -48,7 +48,6 @@ export function VehicleForm({ vehicle, vehicles, today, onSave, onClose }: Props
     e.preventDefault();
     if (!isValidPlate(plateNorm)) return setError('Geçersiz plaka');
     if (!vehicle && vehicles.some((v) => v.plateNorm === plateNorm)) return setError('Bu plaka zaten kayıtlı');
-    if (washDays.length === 0) return setError('En az bir yıkama günü seçin');
     const lastServiceKm = parseKm(serviceKm);
     const serviceIntervalKm = parseKm(intervalKm);
     if (lastServiceKm === false) return setError("Son bakım km'si geçersiz");

@@ -36,6 +36,11 @@ describe('parseVehicleRows', () => {
     const r = parseVehicleRows([{ Plaka: '99 X 1', 'Yıkama Günü': 'Salı' }], new Set(), today);
     expect(r.errors).toEqual([{ row: 2, message: 'Geçersiz plaka: 99 X 1' }]);
   });
+  it('gün boşsa günü belirsiz araç olarak alınır', () => {
+    const r = parseVehicleRows([{ Plaka: '34 ABC 123', Sahibi: 'A', 'Yıkama günü': '' }], new Set(), '2026-12-01');
+    expect(r.errors).toEqual([]);
+    expect(r.vehicles[0].washDays).toEqual([]);
+  });
   it('okunamayan gün', () => {
     const r = parseVehicleRows([{ Plaka: '34ABC123', 'Yıkama Günü': 'Ctesi' }], new Set(), today);
     expect(r.errors).toEqual([{ row: 2, message: 'Yıkama günü okunamadı: Ctesi' }]);

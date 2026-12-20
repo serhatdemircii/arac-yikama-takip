@@ -47,16 +47,19 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
     : user ? { uid: user.uid, name: user.name } : null;
 
   const expected = useMemo(() => (vehicles ? expectedVehicles(vehicles, day) : []), [vehicles, day]);
+  // günü belirsiz araçlar (yıkama günü seçilmemiş): atanırsa o günün listesine girer, her gün yıkanabilir
+  const flexible = useMemo(() => (vehicles ?? []).filter((v) => v.active && v.washDays.length === 0), [vehicles]);
   const arrivedSet = useMemo(() => new Set((visits ?? []).map((v) => v.plateNorm)), [visits]);
   const summary = vehicles && visits ? summarizeDay(vehicles, day, visits) : null;
 
   const qn = normalizePlate(q);
   const suggestions = useMemo(() => {
     if (qn.length < 2) return [];
-    const starts = expected.filter((v) => v.plateNorm.startsWith(qn));
-    const contains = expected.filter((v) => !v.plateNorm.startsWith(qn) && v.plateNorm.includes(qn));
+    const pool = [...expected, ...flexible];
+    const starts = pool.filter((v) => v.plateNorm.startsWith(qn));
+    const contains = pool.filter((v) => !v.plateNorm.startsWith(qn) && v.plateNorm.includes(qn));
     return [...starts, ...contains].slice(0, 5);
-  }, [expected, qn]);
+  }, [expected, flexible, qn]);
 
   async function mark(v: Vehicle) {
     if (!user) return;
@@ -89,7 +92,8 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    const exact = expected.find((v) => v.plateNorm === qn) ?? (suggestions.length === 1 ? suggestions[0] : undefined);
+    const exact = expected.find((v) => v.plateNorm === qn) ?? flexible.find((v) => v.plateNorm === qn)
+      ?? (suggestions.length === 1 ? suggestions[0] : undefined);
     if (exact) return void mark(exact);
     const known = vehicles?.find((v) => v.plateNorm === qn);
     if (known && !isExpected(known, date)) setMsg({ kind: 'warn', text: isToday ? 'Bu aracın bugün yıkama günü değil.' : 'Bu aracın bu tarihte yıkama günü değil.' });
@@ -98,8 +102,9 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   }
 
   if (!summary) return <p className="muted center">Yükleniyor…</p>;
-  const missingList = expected.filter((v) => !arrivedSet.has(v.plateNorm));
-  const arrivedList = expected.filter((v) => arrivedSet.has(v.plateNorm));
+  const missingList = [...expected, ...flexible.filter((v) => assignments.has(v.plateNorm))].filter((v) => !arrivedSet.has(v.plateNorm));
+  // yıkananlar: o gün kaydı olan her araç (günü belirsiz ya da gün dışı yıkananlar dahil)
+  const arrivedList = (vehicles ?? []).filter((v) => arrivedSet.has(v.plateNorm));
   const shown = tab === 'missing' ? missingList : arrivedList;
   // personel: atama yapıldıysa yalnız kendine atananlar ve atanmamışlar (yıkandıkça düşer)
   const grouped = !fullView && tab === 'missing' && assignments.size > 0 && user
@@ -206,7 +211,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
         </>
       )}
       {editable && !day.holiday && <CameraButton onPhoto={setPhoto} />}
-      {assigning && <AssignSheet date={date} vehicles={missingList} onClose={() => setAssigning(false)} />}
+      {assigning && <AssignSheet date={date} vehicles={[...missingList, ...flexible.filter((v) => !arrivedSet.has(v.plateNorm) && !assignments.has(v.plateNorm))]} onClose={() => setAssigning(false)} />}
       {viewing && <PhotoView date={date} vehicle={viewing} onClose={() => setViewing(null)} />}
       {photo && vehicles && (
         <ScanSheet photo={photo} date={date} isToday={isToday} expected={expected} vehicles={vehicles} arrived={arrivedSet}

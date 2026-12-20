@@ -150,6 +150,10 @@ export function createDemoStore(
     async saveVehicle(v) {
       state.vehicles = [...state.vehicles.filter((x) => x.plateNorm !== v.plateNorm), v]; save();
     },
+    async deleteVehicles(plates) {
+      const del = new Set(plates);
+      state.vehicles = state.vehicles.filter((v) => !del.has(v.plateNorm)); save();
+    },
     async deactivateVehicle(plateNorm, today) {
       state.vehicles = state.vehicles.map((v) => v.plateNorm === plateNorm ? { ...v, active: false, deactivatedDate: today } : v); save();
     },
