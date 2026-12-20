@@ -25,6 +25,11 @@ try {
   for (const p of ['34te100', '34 TE 101', '34-te-102']) {
     await staff.getByLabel('Plaka yazın').fill(p);
     await staff.getByLabel('Plaka yazın').press('Enter');
+    const check = staff.getByRole('dialog', { name: 'Yıkama kontrolü' });
+    for (const box of await check.getByRole('checkbox').all()) await box.check();
+    await check.getByLabel('Kilometre').fill('85400');
+    await check.getByRole('button', { name: 'Yıkamayı tamamla' }).click();
+    await check.waitFor({ state: 'detached' });
   }
   await staff.getByText('3 / 100 yıkandı').waitFor();
   assert.equal(await staff.getByRole('link', { name: 'Raporlar' }).count(), 0, 'personel Raporlar sekmesini görmemeli');

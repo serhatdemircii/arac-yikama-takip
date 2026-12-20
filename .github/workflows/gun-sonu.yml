@@ -1,0 +1,50 @@
+# Gün sonu bildirimi: yıkanmamış araçları yöneticinin telefonuna bildirir.
+# Kartsız Firebase'de zamanlayıcı olmadığı için GitHub her gün İstanbul saatiyle
+# 15:00–23:30 arası yarım saatte bir çalıştırır; bildirim, uygulamadaki saat geçince bir kez gider.
+# Gerekli gizli: FIREBASE_SERVICE_ACCOUNT (yoksa sessizce atlanır).
+# Not: GitHub zamanlanmış işleri birkaç dakika (bazen daha fazla) geç çalıştırabilir ve depoda
+# 60 gün hiç değişiklik olmazsa durdurur; Actions sekmesinden yeniden açılır.
+name: Gün sonu bildirimi
+
+on:
+  schedule:
+    - cron: '*/30 12-20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gun-sonu
+  cancel-in-progress: false
+
+jobs:
+  gonder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Gizli var mı
+        id: sa
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$SA" ]; then echo "var=true" >> "$GITHUB_OUTPUT"; else echo "::notice::FIREBASE_SERVICE_ACCOUNT yok: gün sonu bildirimi atlandı."; fi
+
+      - uses: actions/checkout@v4
+        if: steps.sa.outputs.var == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.sa.outputs.var == 'true'
+        with:
+          node-version: 22
+
+      - name: Bildirimi gönder
+        if: steps.sa.outputs.var == 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          # Bütün projeyi kurmak yerine yalnız gereken iki paket kurulur (Actions dakikası az harcansın)
+          D="$RUNNER_TEMP/gs"; mkdir -p "$D"
+          npm install --prefix "$D" --no-save --no-audit --no-fund firebase-admin@13.10.0 esbuild@0.24.2 >/dev/null
+          "$D/node_modules/.bin/esbuild" functions/src/gunSonuCli.ts --bundle --platform=node --target=node20 --format=esm --external:firebase-admin --outfile="$D/gun-sonu.mjs" --log-level=warning
+          node "$D/gun-sonu.mjs" | tee -a "$GITHUB_STEP_SUMMARY"
