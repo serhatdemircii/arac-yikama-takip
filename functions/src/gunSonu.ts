@@ -5,6 +5,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { runEndOfDay } from './endOfDay';
 import { runServiceCheck } from './serviceCheck';
+import { runNewVehicleCheck } from './newVehicles';
 
 export interface ServiceAccount { project_id: string; client_email?: string; private_key?: string }
 
@@ -29,5 +30,7 @@ export async function main(): Promise<void> {
   const result = await runEndOfDay(getFirestore(), getMessaging(), new Date());
   console.log({ not_yet: 'Bildirim saati henüz gelmedi.', already_sent: 'Bugünün bildirimi zaten gönderildi.', sent: 'Gün sonu özeti kaydedildi ve bildirim gönderildi.' }[result]);
   const bakim = await runServiceCheck(getFirestore(), getMessaging(), new Date());
+  const yeni = await runNewVehicleCheck(getFirestore(), getMessaging());
+  if (yeni.notified) console.log(`Yeni araç bildirimi gönderildi (${yeni.notified} araç).`);
   console.log(bakim.notified ? `Bakım uyarısı gönderildi (${bakim.notified} araç).` : 'Bakım uyarısı gerektiren araç yok.');
 }
