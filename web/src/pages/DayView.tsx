@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { expectedVehicles, formatPlate, isExpected, normalizePlate, summarizeDay } from '@ayt/shared';
 import type { Vehicle } from '@ayt/shared';
 import { useAuth } from '../auth/AuthProvider';
@@ -10,6 +10,7 @@ import { Ring } from '../Ring';
 import { useConfirm } from '../Confirm';
 import { CameraButton } from '../CameraButton';
 import { ScanSheet } from './ScanSheet';
+import { Modal } from '../Modal';
 import { WasherPicker } from './WasherPicker';
 import { WashCheckSheet } from './WashCheckSheet';
 
@@ -34,6 +35,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   // tablet ortak cihazdır: kilitliyken de tam liste; telefonda yıkayıcı yalnız işini görür
   const fullView = admin || store.kind === 'local';
   const [photo, setPhoto] = useState<File | null>(null);
+  const [viewing, setViewing] = useState<Vehicle | null>(null);
   const [checking, setChecking] = useState<{ vehicle: Vehicle; washer: WasherRef } | null>(null);
   const local = useLocal();
   // tablette yıkayan, seçili kişidir; diğer sürümlerde giriş yapan kişi
@@ -168,6 +170,9 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
                   <a className="btn small" href={`tel:${v.ownerPhone}`} aria-label={`${v.ownerName} ara`}><Icon name="phone" size={16} /></a>
                 )}
                 {editable && tab === 'missing' && <button className="btn small primary" onClick={() => mark(v)}>Yıkandı</button>}
+                {admin && tab === 'arrived' && visitBy.get(v.plateNorm)?.hasPhoto && store.loadPhoto && (
+                  <button className="btn small" onClick={() => setViewing(v)} aria-label={`${v.plate} fotoğrafı`}><Icon name="camera" size={16} /></button>
+                )}
                 {editable && tab === 'arrived' && (fullView || visitBy.get(v.plateNorm)?.markedBy === user?.uid) && (
                   <button className="btn small" onClick={() => unmark(v)} aria-label="Geri al"><Icon name="undo" size={16} /></button>
                 )}
@@ -180,6 +185,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
         </>
       )}
       {editable && !day.holiday && <CameraButton onPhoto={setPhoto} />}
+      {viewing && <PhotoView date={date} vehicle={viewing} onClose={() => setViewing(null)} />}
       {photo && vehicles && (
         <ScanSheet photo={photo} date={date} isToday={isToday} expected={expected} vehicles={vehicles} arrived={arrivedSet}
           onMark={async (v, washer) => { setChecking({ vehicle: v, washer }); }} onClose={() => setPhoto(null)}
@@ -190,5 +196,24 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
           onDone={complete} onClose={() => { setChecking(null); inputRef.current?.focus(); }} />
       )}
     </div>
+  );
+}
+
+/** Yönetici: yıkanmış aracın fotoğrafı (yalnız açılınca indirilir) */
+function PhotoView({ date, vehicle, onClose }: { date: string; vehicle: Vehicle; onClose: () => void }) {
+  const store = useStore();
+  const [src, setSrc] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    store.loadPhoto!(date, vehicle.plateNorm).then((d) => { if (live) setSrc(d); }, () => { if (live) setSrc(null); });
+    return () => { live = false; };
+  }, [store, date, vehicle.plateNorm]);
+  const title = `${vehicle.plate} yıkama fotoğrafı`;
+  return (
+    <Modal title={title} onClose={onClose}>
+      {src === undefined && <p className="muted center"><span className="spinner" /> Yükleniyor…</p>}
+      {src === null && <p className="notice">Fotoğraf saklama süresi dolduğu için silindi.</p>}
+      {src && <img className="photo-view" src={src} alt={title} />}
+    </Modal>
   );
 }

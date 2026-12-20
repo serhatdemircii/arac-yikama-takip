@@ -7,6 +7,7 @@ import { useConfirm } from '../Confirm';
 import { useSettings, useStore } from '../data/StoreContext';
 import type { WashDetails, WasherRef } from '../data/store';
 import { downscale } from '../lib/image';
+import { washPhoto } from '../lib/washPhoto';
 
 export const MAX_KM = 2_000_000;
 const fmt = (n: number) => n.toLocaleString('tr-TR');
@@ -28,12 +29,17 @@ export function WashCheckSheet({ vehicle, washer, date, onDone, onClose }: {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // yıkanmış aracın fotoğrafı: fotoğraf saklayabilen veri katmanında zorunlu
+  const needPhoto = !!store.loadPhoto;
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [shooting, setShooting] = useState(false);
+  const photoRef = useRef<HTMLInputElement>(null);
   const prev = store.lastKm?.(vehicle.plateNorm, date) ?? null;
 
   const kmNum = /^\d{1,7}$/.test(km) ? Number(km) : null;
   const kmOk = kmNum !== null && kmNum <= MAX_KM;
   const allChecked = checklist.every((c) => done.has(c));
-  const ready = allChecked && kmOk && !busy;
+  const ready = allChecked && kmOk && (!needPhoto || !!photo) && !busy && !shooting;
 
   function toggle(c: string) {
     setDone((s) => { const n = new Set(s); if (n.has(c)) n.delete(c); else n.add(c); return n; });
@@ -51,12 +57,20 @@ export function WashCheckSheet({ vehicle, washer, date, onDone, onClose }: {
     finally { setReading(false); if (fileRef.current) fileRef.current.value = ''; }
   }
 
+  async function takePhoto(f: File | undefined) {
+    if (!f) return;
+    setShooting(true); setError('');
+    try { setPhoto(await washPhoto(f)); }
+    catch (e) { setError((e as Error).message || 'Fotoğraf işlenemedi; tekrar çekin.'); }
+    finally { setShooting(false); if (photoRef.current) photoRef.current.value = ''; }
+  }
+
   async function finish() {
     if (!ready || kmNum === null) return;
     if (prev !== null && kmNum < prev
       && !(await ask(`Önceki kayıt ${fmt(prev)} km, şimdi ${fmt(kmNum)} km yazıldı. Km doğru mu?`))) return;
     setBusy(true); setError('');
-    try { await onDone({ km: kmNum, checks: checklist.filter((c) => done.has(c)) }); }
+    try { await onDone({ km: kmNum, checks: checklist.filter((c) => done.has(c)), ...(photo ? { photo } : {}) }); }
     catch { setError(`${vehicle.plate} kaydedilemedi. Tekrar deneyin.`); setBusy(false); }
   }
 
@@ -89,9 +103,21 @@ export function WashCheckSheet({ vehicle, washer, date, onDone, onClose }: {
         onChange={(e) => readPhoto(e.target.files?.[0])} />
       {prev !== null && <p className="muted" style={{ margin: '4px 0 0' }}>Önceki kayıt: {fmt(prev)} km</p>}
       {km && !kmOk && <p className="error">Km en fazla {fmt(MAX_KM)} olabilir.</p>}
+      {needPhoto && (
+        <div className="wash-photo">
+          <div className="muted" style={{ margin: '12px 0 6px' }}>Yıkanmış aracın fotoğrafı</div>
+          {photo && <img src={photo} alt="Yıkanmış araç" className="wash-photo-img" />}
+          <button type="button" className={`btn block${photo ? '' : ' primary'}`} disabled={shooting} onClick={() => photoRef.current?.click()}>
+            {shooting ? <span className="spinner" /> : <Icon name="camera" size={18} />} {photo ? 'Fotoğrafı yeniden çek' : 'Fotoğraf çek'}
+          </button>
+          <input ref={photoRef} type="file" accept="image/*" capture="environment" aria-label="Yıkanmış aracın fotoğrafını çek" style={{ display: 'none' }}
+            onChange={(e) => takePhoto(e.target.files?.[0])} />
+        </div>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary block big" style={{ marginTop: 14 }} disabled={!ready} onClick={finish}>Yıkamayı tamamla</button>
       {!allChecked && <p className="muted center" style={{ marginTop: 6 }}>Tüm maddeleri işaretleyin.</p>}
+      {allChecked && needPhoto && !photo && <p className="muted center" style={{ marginTop: 6 }}>Yıkanmış aracın fotoğrafını çekin.</p>}
     </Modal>
   );
 }

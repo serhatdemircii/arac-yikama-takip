@@ -13,6 +13,7 @@ import { LocalSettings } from './LocalSettings';
 import { IS_NATIVE_APP } from '../data/createStore';
 import { ChecklistCard } from './ChecklistCard';
 import { ServiceCard } from './ServiceCard';
+import { PhotoRetentionCard } from './PhotoRetentionCard';
 import { LogoCard } from './LogoCard';
 
 const ROLE_LABEL: Record<Role, string> = { admin: 'Yetkili', staff: 'Personel' };
@@ -112,6 +113,7 @@ export function Settings() {
 
       <ChecklistCard />
       <ServiceCard />
+      {store.loadPhoto && <PhotoRetentionCard />}
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Tatil günleri</h2>

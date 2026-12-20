@@ -20,6 +20,8 @@ export interface Visit {
   km?: number;
   /** Yapılan kontrol maddeleri (o anki adlarıyla) */
   checks?: string[];
+  /** Yıkanmış aracın fotoğrafı var mı (fotoğraf ayrı belgede, yalnız yönetici açar) */
+  hasPhoto?: boolean;
 }
 /** Yıkamada işaretlenecek varsayılan kontrol maddeleri (yönetici Ayarlar'dan değiştirir) */
 export const DEFAULT_CHECKLIST: readonly string[] = ['Silecek suyu', 'İçme suyu', 'İç yıkama', 'Dış yıkama'];

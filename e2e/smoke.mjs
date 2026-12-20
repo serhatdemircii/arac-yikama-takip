@@ -28,6 +28,10 @@ try {
     const check = staff.getByRole('dialog', { name: 'Yıkama kontrolü' });
     for (const box of await check.getByRole('checkbox').all()) await box.check();
     await check.getByLabel('Kilometre').fill('85400');
+    // zorunlu yıkama fotoğrafı (gerçek tarayıcıda küçültülür)
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    await check.getByLabel('Yıkanmış aracın fotoğrafını çek').setInputFiles({ name: 'arac.png', mimeType: 'image/png', buffer: png });
+    await check.getByAltText('Yıkanmış araç').waitFor();
     await check.getByRole('button', { name: 'Yıkamayı tamamla' }).click();
     await check.waitFor({ state: 'detached' });
   }

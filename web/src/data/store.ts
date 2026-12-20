@@ -7,9 +7,11 @@ export interface Settings {
   notifyTime: string; checklist: string[];
   /** Bakım aralığı ve uyarı mesafesi (yoksa varsayılan 10.000 / 1.000 km) */
   serviceIntervalKm?: number; serviceWarnKm?: number;
+  /** Yıkama fotoğrafları kaç gün saklanır (varsayılan 90) */
+  photoRetentionDays?: number;
 }
 /** Yıkama tamamlanırken girilenler */
-export interface WashDetails { km: number; checks: string[] }
+export interface WashDetails { km: number; checks: string[]; /** yıkanmış aracın fotoğrafı (JPEG data URL) */ photo?: string }
 /** login: cep telefonu numarası ya da e-posta */
 export interface NewUserInput { login: string; password: string; name: string; role: Role }
 export type PushSupport = 'ok' | 'needs_install' | 'unsupported' | 'denied';
@@ -39,6 +41,8 @@ export interface DataStore {
   lastKm?(plateNorm: string, beforeDate: string): number | null;
   /** Her aracın en son km kaydı (plaka → km); tablet/demo */
   watchLastKms?(cb: (m: Map<string, number>) => void): Unsub;
+  /** Yalnız yönetici: yıkama fotoğrafı (yoksa ya da silindiyse null). Varsa yıkamada fotoğraf zorunludur. */
+  loadPhoto?(date: string, plateNorm: string): Promise<string | null>;
   /** Yalnız yetkili: kaydın yıkayanını düzeltir */
   setWasher(date: string, plateNorm: string, washer: WasherRef, uid: string): Promise<void>;
   watchWashers(cb: (ws: Washer[]) => void): Unsub;

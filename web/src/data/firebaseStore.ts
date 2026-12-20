@@ -15,6 +15,7 @@ import { enableFcmPush, rememberToken, savedToken } from '../lib/push';
 const toVisit = (d: Record<string, unknown>): Visit => ({
   ...(typeof d.washedBy === 'string' ? { washedBy: d.washedBy, washedByName: String(d.washedByName ?? '') } : {}),
   ...(typeof d.km === 'number' ? { km: d.km } : {}),
+  ...(d.hasPhoto === true ? { hasPhoto: true } : {}),
   ...(Array.isArray(d.checks) ? { checks: d.checks.map(String) } : {}),
   date: d.date as string, dayKey: d.dayKey as number, plateNorm: d.plateNorm as string, markedBy: d.markedBy as string,
   markedAt: d.markedAt instanceof Timestamp ? d.markedAt.toDate() : new Date(),
@@ -82,9 +83,15 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
     const b = writeBatch(db);
     const ref = doc(db, 'visits', `${date}_${plateNorm}`);
     const w = washer ? { washedBy: washer.uid, washedByName: washer.name } : {};
-    const d = details ? { km: details.km, checks: details.checks } : {};
-    if (add) b.set(ref, { date, dayKey: dayKeyOf(date), plateNorm, markedBy: uid, markedAt: serverTimestamp(), ...w, ...d });
-    else b.delete(ref);
+    const d = details ? { km: details.km, checks: details.checks, ...(details.photo ? { hasPhoto: true } : {}) } : {};
+    const photoRef = doc(db, 'fotolar', `${date}_${plateNorm}`);
+    if (add) {
+      b.set(ref, { date, dayKey: dayKeyOf(date), plateNorm, markedBy: uid, markedAt: serverTimestamp(), ...w, ...d });
+      if (details?.photo) b.set(photoRef, { data: details.photo, date, dayKey: dayKeyOf(date), plateNorm, by: uid, at: serverTimestamp() });
+    } else {
+      b.delete(ref);
+      b.delete(photoRef);
+    }
     b.set(doc(collection(db, 'audit')), { at: serverTimestamp(), by: uid, action: add ? 'visit_add' : 'visit_remove', date, plateNorm });
     await b.commit();
   }
@@ -126,6 +133,10 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
 
     watchVehicles: (cb) => onSnapshot(collection(db, 'vehicles'), (s) => cb(s.docs.map((d) => d.data() as Vehicle))),
     // Son km'ler: zamanlanmış iş yıkamalardan bakim/{plaka} belgelerine yazar (≤ 30 dk gecikmeli)
+    async loadPhoto(date, plateNorm) {
+      const s = await getDoc(doc(db, 'fotolar', `${date}_${plateNorm}`));
+      return s.exists() ? (s.data().data as string) : null;
+    },
     watchLastKms: (cb) => onSnapshot(collection(db, 'bakim'), (s) => cb(new Map(
       s.docs.filter((d) => typeof d.data().km === 'number').map((d) => [d.id, d.data().km as number])))),
     saveVehicle: (v) => setDoc(doc(db, 'vehicles', v.plateNorm), v),
@@ -170,6 +181,7 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
         notifyTime: (s.data()?.notifyTime as string) ?? DEFAULT_NOTIFY_TIME,
         checklist: Array.isArray(s.data()?.checklist) ? (s.data()!.checklist as string[]) : [...DEFAULT_CHECKLIST],
         ...(typeof s.data()?.serviceIntervalKm === 'number' ? { serviceIntervalKm: s.data()!.serviceIntervalKm as number } : {}),
+        ...(typeof s.data()?.photoRetentionDays === 'number' ? { photoRetentionDays: s.data()!.photoRetentionDays as number } : {}),
         ...(typeof s.data()?.serviceWarnKm === 'number' ? { serviceWarnKm: s.data()!.serviceWarnKm as number } : {}),
       })),
     saveSettings: (s: Partial<Settings>) => setDoc(doc(db, 'settings', 'app'), s, { merge: true }),

@@ -50,6 +50,15 @@ describe('Firebase veri katmanı (kartsız)', () => {
     await boss.saveVehicle({ plateNorm: '34ABC123', plate: '34 ABC 123', ownerName: 'A', ownerPhone: '', note: '', washDays: [0, 1, 2, 3, 4, 5, 6], active: true, createdDate: today, deactivatedDate: null });
     await ali.markArrived(today, '34ABC123', me.uid, { uid: me.uid, name: me.name }, { km: 100, checks: ['Dış yıkama'] });
 
+    // yıkama fotoğrafı: personel yazar, yalnız yönetici açar; geri alınca (fotoğraflı ya da fotoğrafsız) silinir
+    const jpg = 'data:image/jpeg;base64,' + 'A'.repeat(2000);
+    await ali.unmarkArrived(today, '34ABC123', me.uid);
+    await ali.markArrived(today, '34ABC123', me.uid, { uid: me.uid, name: me.name }, { km: 120, checks: [], photo: jpg });
+    expect(await boss.loadPhoto!(today, '34ABC123')).toBe(jpg);
+    await expect(ali.loadPhoto!(today, '34ABC123')).rejects.toThrow();
+    await ali.unmarkArrived(today, '34ABC123', me.uid);
+    expect(await boss.loadPhoto!(today, '34ABC123')).toBeNull();
+
     // okuma ekranından kayıtsız araç: personel yeni aracı kendi adıyla ekler, var olanı değiştiremez
     const yeni = { plateNorm: '06AB1234', plate: '06 AB 1234', ownerName: 'M', ownerPhone: '', note: '', washDays: [1] as Vehicle['washDays'],
       active: true, createdDate: today, deactivatedDate: null, addedBy: me.uid, addedByName: me.name, addedNotified: false };

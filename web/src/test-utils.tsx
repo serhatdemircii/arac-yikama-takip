@@ -24,5 +24,10 @@ export async function completeWashCheck(user: { click(e: Element): Promise<void>
   const dialog = await screen.findByRole('dialog', { name: 'Yıkama kontrolü' });
   for (const box of within(dialog).queryAllByRole('checkbox')) await user.click(box);
   await user.type(within(dialog).getByLabelText('Kilometre'), km);
+  const photo = within(dialog).queryByLabelText('Yıkanmış aracın fotoğrafını çek');
+  if (photo) {
+    await (user as unknown as { upload(e: Element, f: File): Promise<void> }).upload(photo, new File(['x'], 'a.jpg', { type: 'image/jpeg' }));
+    await within(dialog).findByAltText('Yıkanmış araç');
+  }
   await user.click(within(dialog).getByRole('button', { name: 'Yıkamayı tamamla' }));
 }

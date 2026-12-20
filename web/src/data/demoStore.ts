@@ -19,7 +19,7 @@ const KEY = 'ayt-demo-v2';
 
 interface DemoState {
   vehicles: Vehicle[];
-  visits: { date: string; plateNorm: string; markedAt: string; markedBy: string; washedBy?: string; washedByName?: string; km?: number; checks?: string[] }[];
+  visits: { date: string; plateNorm: string; markedAt: string; markedBy: string; washedBy?: string; washedByName?: string; km?: number; checks?: string[]; hasPhoto?: boolean }[];
   holidays: string[];
   settings: Settings;
   logo?: string | null;
@@ -121,11 +121,13 @@ export function createDemoStore(
     l();
     return () => { listeners.delete(l); };
   };
+  const photos = new Map<string, string>();
   const me = () => state.users.find((u) => u.uid === state.currentUid) ?? null;
   const toVisit = (v: DemoState['visits'][number]): Visit => ({
     date: v.date, dayKey: dayKeyOf(v.date), plateNorm: v.plateNorm, markedAt: new Date(v.markedAt), markedBy: v.markedBy,
     ...(v.washedBy ? { washedBy: v.washedBy, washedByName: v.washedByName } : {}),
     ...(v.km !== undefined ? { km: v.km } : {}), ...(v.checks ? { checks: [...v.checks] } : {}),
+    ...(v.hasPhoto ? { hasPhoto: true } : {}),
   });
   const dayInfo = (date: string): DayInfo => ({ date, holiday: state.holidays.includes(date) });
 
@@ -164,8 +166,11 @@ export function createDemoStore(
       if (state.visits.some((v) => v.date === date && v.plateNorm === plateNorm)) return;
       const w = washer ?? { uid, name: state.users.find((u) => u.uid === uid)?.name ?? '' };
       state.visits.push({ date, plateNorm, markedAt: clock().toISOString(), markedBy: uid, washedBy: w.uid, washedByName: w.name,
-        ...(details ? { km: details.km, checks: [...details.checks] } : {}) }); save();
+        ...(details ? { km: details.km, checks: [...details.checks] } : {}), ...(details?.photo ? { hasPhoto: true } : {}) });
+      if (details?.photo) photos.set(`${date}_${plateNorm}`, details.photo); // fotoğraflar yalnız bellekte
+      save();
     },
+    async loadPhoto(date, plateNorm) { return photos.get(`${date}_${plateNorm}`) ?? null; },
     lastKm: (plateNorm, beforeDate) => lastKmOf(state.visits, plateNorm, beforeDate),
     watchLastKms: (cb) => watch(() => latestKms(state.visits), cb),
     async setWasher(date, plateNorm, washer) {
@@ -173,7 +178,8 @@ export function createDemoStore(
     },
     watchWashers: (cb) => watch(() => state.users.map((u) => ({ uid: u.uid, name: u.name, active: true })), cb),
     async unmarkArrived(date, plateNorm) {
-      state.visits = state.visits.filter((v) => !(v.date === date && v.plateNorm === plateNorm)); save();
+      state.visits = state.visits.filter((v) => !(v.date === date && v.plateNorm === plateNorm));
+      photos.delete(`${date}_${plateNorm}`); save();
     },
     async loadRange(from, to) {
       const visits = state.visits.filter((v) => v.date >= from && v.date <= to).map(toVisit);
