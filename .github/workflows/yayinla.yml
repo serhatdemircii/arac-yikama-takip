@@ -1,4 +1,4 @@
-# Güvenlik kurallarını Firebase'e yayınlar (kartsız plan: yalnız Firestore kuralları ve dizinleri).
+# Güvenlik kurallarını (firestore.rules) test edip Firebase'e yayınlar.
 # firestore.rules değişince kendiliğinden çalışır; Actions → "Kuralları yayınla" → Run workflow ile de çalıştırılır.
 # Gerekli gizli: FIREBASE_SERVICE_ACCOUNT (Firebase hizmet hesabı JSON dosyasının tamamı).
 name: Kuralları yayınla
@@ -6,7 +6,7 @@ name: Kuralları yayınla
 on:
   workflow_dispatch:
   push:
-    paths: ['firestore.rules', 'firestore.indexes.json', '.github/workflows/yayinla.yml']
+    paths: ['firestore.rules', 'scripts/kurallar-yayinla.mjs', '.github/workflows/yayinla.yml']
 
 permissions:
   contents: read
@@ -53,14 +53,5 @@ jobs:
       - name: Yayınla
         if: steps.sa.outputs.var == 'true'
         env:
-          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          PROJECT=$(grep '^VITE_FIREBASE_PROJECT_ID=' web/.env.production | cut -d= -f2)
-          npx firebase deploy --only firestore:rules,firestore:indexes --project "$PROJECT" --non-interactive
-          echo "### Güvenlik kuralları yayınlandı ($PROJECT)" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Gizli dosyayı sil
-        if: always()
-        run: rm -f "$RUNNER_TEMP/sa.json"
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/kurallar-yayinla.mjs | tee -a "$GITHUB_STEP_SUMMARY"
