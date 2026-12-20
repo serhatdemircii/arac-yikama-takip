@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkNewPassword, pickAdminToBind, resetTarget } from '../src/sifreSifirla';
+import { checkNewPassword, chooseAdmin, pickAdminToBind, resetTarget } from '../src/sifreSifirla';
 
 describe('şifre sıfırlama', () => {
   it('telefon numarasını hesap kimliğine çevirir, geçersizi reddeder', () => {
@@ -23,5 +23,20 @@ describe('e-postayla açılmış yönetici hesabını numaraya bağlama', () => 
   it('böyle yönetici yoksa ya da birden çoksa durur', () => {
     expect(() => pickAdminToBind([{ uid: 'b', email: '905331112233@tel.yikamatakip.app' }])).toThrow('e-postayla açılmış yönetici hesabı bulunamadı');
     expect(() => pickAdminToBind([{ uid: 'a', email: 'x@y.com' }, { uid: 'c', email: 'z@y.com' }])).toThrow('birden çok');
+  });
+});
+
+describe('bağlanacak yönetici hesabını seçme', () => {
+  it('tek yönetici varsa (başka numarayla açılmış olsa da) onu seçer', () => {
+    expect(chooseAdmin([{ uid: 'a', email: '905331112233@tel.yikamatakip.app' }], null)).toEqual({ uid: 'a', needsDoc: false });
+  });
+  it('yönetici kaydı hiç yoksa ilk kurulumda açılan hesabı seçer ve kaydını oluşturur', () => {
+    expect(chooseAdmin([], 'k')).toEqual({ uid: 'k', needsDoc: true });
+  });
+  it('ne yönetici ne ilk kurulum hesabı varsa durur', () => {
+    expect(() => chooseAdmin([], null)).toThrow('Yönetici hesabı bulunamadı');
+  });
+  it('birden çok yönetici varsa e-postayla açılmış tekini seçer', () => {
+    expect(chooseAdmin([{ uid: 'a', email: 'x@y.com' }, { uid: 'b', email: '905331112233@tel.yikamatakip.app' }], null)).toEqual({ uid: 'a', needsDoc: false });
   });
 });

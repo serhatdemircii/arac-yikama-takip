@@ -28,6 +28,15 @@ export function pickAdminToBind(admins: { uid: string; email?: string }[]): stri
   return old[0].uid;
 }
 
+// "Yönetici hesabı" işaretliyse numaraya bağlanacak hesap: tek yönetici varsa o; hiç yönetici
+// kaydı yoksa (ilk kurulum yarım kaldıysa) ilk kurulumda açılan hesap; birden çoksa e-postayla açılmış olan.
+export function chooseAdmin(admins: { uid: string; email?: string }[], setupUid: string | null): { uid: string; needsDoc: boolean } {
+  if (admins.length === 1) return { uid: admins[0].uid, needsDoc: false };
+  if (admins.length > 1) return { uid: pickAdminToBind(admins), needsDoc: false };
+  if (setupUid) return { uid: setupUid, needsDoc: true };
+  throw new Error('Yönetici hesabı bulunamadı. Uygulamada "İlk kurulum" ile yeniden yönetici oluşturabilirsiniz.');
+}
+
 export async function main(phone: string, bindAdmin = false): Promise<void> {
   const sa = parseServiceAccount(process.env.FIREBASE_SERVICE_ACCOUNT);
   if (!sa) throw new Error('FIREBASE_SERVICE_ACCOUNT gizli anahtarı yok.');
@@ -39,7 +48,11 @@ export async function main(phone: string, bindAdmin = false): Promise<void> {
   if (!bindAdmin) throw new Error('Bu numarayla açılmış hesap yok. Yöneticiyseniz "yönetici hesabı" kutusunu işaretleyip tekrar çalıştırın.');
   const snap = await getFirestore().collection('users').where('role', '==', 'admin').get();
   const admins = await Promise.all(snap.docs.map(async (d) => ({ uid: d.id, email: (await getAuth().getUser(d.id).catch(() => null))?.email })));
-  const uid = pickAdminToBind(admins);
-  await getAuth().updateUser(uid, { email, password });
-  await getFirestore().doc(`users/${uid}`).update({ phone: normalizePhone(phone) });
+  const setup = (await getFirestore().doc('meta/setup').get()).data()?.admin as string | undefined;
+  const setupUid = setup && (await getAuth().getUser(setup).catch(() => null)) ? setup : null;
+  const { uid, needsDoc } = chooseAdmin(admins, setupUid);
+  const acct = await getAuth().updateUser(uid, { email, password });
+  const ref = getFirestore().doc(`users/${uid}`);
+  if (needsDoc) await ref.set({ name: acct.displayName || 'Yönetici', role: 'admin', fcmTokens: [], phone: normalizePhone(phone) }, { merge: true });
+  else await ref.update({ phone: normalizePhone(phone) });
 }
