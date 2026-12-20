@@ -22,8 +22,9 @@ describe('Firebase veri katmanı (kartsız)', () => {
   it('ilk kurulum: yönetici hesabı açılır; ikinci kez kurulum yapılamaz', async () => {
     const s = make();
     expect(await s.hasAdmin!()).toBe(false);
+    const admin = whenUser(s, (u) => u?.role === 'admin'); // ekran kurulumdan önce dinlemeye başlar
     await s.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
-    expect(await whenUser(s, (u) => u?.role === 'admin')).toMatchObject({ name: 'Serhat', role: 'admin' });
+    expect(await admin).toMatchObject({ name: 'Serhat', role: 'admin' });
     expect(await s.hasAdmin!()).toBe(true);
     const other = make();
     await expect(other.createFirstAdmin!({ name: 'X', email: 'x@ornek.com', password: 'gizli123' })).rejects.toThrow(/zaten/);
@@ -70,5 +71,29 @@ describe('Firebase veri katmanı (kartsız)', () => {
     });
     await s.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
     expect(await whenUser(s, (u) => u?.role === 'admin')).toMatchObject({ role: 'admin' });
+  });
+
+  it('üyelik belgesi sonradan yazılsa da ekran kullanıcıyı görür (dinleyici kapanmaz)', async () => {
+    await fetch(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'patron@ornek.com', password: 'gizli123' }),
+    });
+    const s = make();
+    const admin = whenUser(s, (u) => u?.role === 'admin');
+    await s.signIn('patron@ornek.com', 'gizli123'); // henüz üye değil: belge yok
+    await new Promise((r) => setTimeout(r, 800));
+    await s.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
+    expect(await Promise.race([admin, new Promise((r) => setTimeout(() => r('zaman aşımı'), 5000))])).toMatchObject({ role: 'admin' });
+  });
+
+  it('kurulum biter bitmez açılan ekran listeleri kuralca reddedilmez (kullanıcı sunucu onayından sonra gelir)', async () => {
+    const s = make();
+    const setup = s.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
+    await whenUser(s, (u) => u?.role === 'admin'); // ekran bu anda Bugün listelerini açar
+    const got = await Promise.race([
+      new Promise((r) => { const off = s.watchVehicles(() => { queueMicrotask(() => off()); r('liste geldi'); }); }),
+      new Promise((r) => setTimeout(() => r('liste gelmedi'), 5000)),
+    ]);
+    await setup;
+    expect(got).toBe('liste geldi');
   });
 });

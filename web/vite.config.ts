@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const embed = process.env.VITE_EMBED === '1';
-const local = process.env.VITE_LOCAL === '1'; // tablet (Android) derlemesi
+const local = process.env.VITE_LOCAL === '1' || process.env.VITE_NATIVE === '1'; // Android derlemeleri (tablet / telefon)
 
 export default defineConfig({
   base: embed ? './' : (process.env.VITE_BASE ?? '/'),

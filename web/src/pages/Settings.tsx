@@ -9,6 +9,7 @@ import { Modal } from '../Modal';
 import { useConfirm } from '../Confirm';
 import { formatDateTr } from './DayView';
 import { LocalSettings } from './LocalSettings';
+import { IS_NATIVE_APP } from '../data/createStore';
 import { ChecklistCard } from './ChecklistCard';
 
 const ROLE_LABEL: Record<Role, string> = { admin: 'Yetkili', staff: 'Personel' };
@@ -91,8 +92,14 @@ export function Settings() {
         ) : (
           <>
             <p className="muted">Bu saatte, o gün yıkanmayan araç sayısı yetkililerin telefonuna bildirim olarak gider.</p>
-            <p className="muted">{pushMsg}</p>
-            <button className="btn primary" onClick={enablePush}>Bu cihazda bildirimleri aç</button>
+            {IS_NATIVE_APP ? (
+              <p className="muted">Bildirim, yöneticilerin telefonuna gelir (en fazla ~30 dk gecikmeyle). İzin istendiyse "İzin ver" deyin.</p>
+            ) : (
+              <>
+                <p className="muted">{pushMsg}</p>
+                <button className="btn primary" onClick={enablePush}>Bu cihazda bildirimleri aç</button>
+              </>
+            )}
           </>
         )}
         {store.simulateEndOfDay && (

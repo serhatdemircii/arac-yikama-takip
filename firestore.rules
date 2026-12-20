@@ -64,7 +64,7 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid && !exists(setupDoc())
         && getAfter(setupDoc()).data.admin == uid
         && request.resource.data.role == 'admin' && request.resource.data.keys().hasOnly(['name', 'role', 'fcmTokens']);
-      allow read: if member() && (request.auth.uid == uid || isAdmin());
+      allow read: if (signedIn() && request.auth.uid == uid) || isAdmin();
       allow update: if member() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens']);
       allow write: if isAdmin();

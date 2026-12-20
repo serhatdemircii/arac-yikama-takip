@@ -4,6 +4,10 @@ import { createFirebaseStore } from './firebaseStore';
 
 /** Tablet (tek cihaz, internetsiz) derlemesi: VITE_LOCAL=1 */
 export const IS_LOCAL = import.meta.env.VITE_LOCAL === '1';
+/** Telefon uygulaması (Android, Firebase, herkes kendi hesabıyla): VITE_NATIVE=1 */
+export const IS_NATIVE_APP = import.meta.env.VITE_NATIVE === '1';
+/** Telefon uygulamasında FCM bildirimleri (google-services.json varsa derlemede açılır) */
+export const NATIVE_PUSH = import.meta.env.VITE_NATIVE_PUSH === '1';
 
 export async function createStore(): Promise<DataStore> {
   const env = import.meta.env;
@@ -20,5 +24,5 @@ export async function createStore(): Promise<DataStore> {
     storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
     messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
     appId: env.VITE_FIREBASE_APP_ID,
-  }, { emulators: env.VITE_USE_EMULATORS === '1', vapidKey: env.VITE_FIREBASE_VAPID_KEY });
+  }, { emulators: env.VITE_USE_EMULATORS === '1', vapidKey: env.VITE_FIREBASE_VAPID_KEY, native: IS_NATIVE_APP });
 }

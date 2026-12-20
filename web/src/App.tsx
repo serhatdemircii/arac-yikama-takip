@@ -18,6 +18,7 @@ import { Setup } from './pages/Setup';
 import { PinSheet } from './pages/PinSheet';
 import { holdLock, lockOnHide, releaseLock } from './lib/lockHold';
 import { useLocal } from './data/StoreContext';
+import { IS_NATIVE_APP, NATIVE_PUSH } from './data/createStore';
 
 function useNotificationClicks() {
   const navigate = useNavigate();
@@ -30,6 +31,32 @@ function useNotificationClicks() {
     sw.addEventListener('message', on);
     return () => sw.removeEventListener('message', on);
   }, [navigate]);
+}
+
+/** Telefon uygulaması: Android geri tuşu ve (yönetici için) gün sonu bildirim kaydı */
+function AppBridge() {
+  const store = useStore();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!IS_NATIVE_APP) return;
+    let off: (() => void) | null = null;
+    import('@capacitor/app').then(({ App: CapApp }) => CapApp.addListener('backButton', ({ canGoBack }) => {
+      if (canGoBack) window.history.back(); else CapApp.exitApp();
+    })).then((h) => { off = () => { h.remove(); }; }).catch(() => {});
+    return () => off?.();
+  }, []);
+  useEffect(() => {
+    if (!IS_NATIVE_APP || !NATIVE_PUSH || user?.role !== 'admin' || !store.addPushToken) return;
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    const uid = user.uid;
+    import('./lib/nativePush').then(async ({ startPush, devicePushApi }) => startPush({
+      api: await devicePushApi(), navigate, saveToken: (t) => store.addPushToken!(uid, t),
+    })).then((s) => { if (cancelled) s(); else stop = s; }).catch((e) => console.error(e));
+    return () => { cancelled = true; stop?.(); };
+  }, [store, user?.uid, user?.role, navigate]);
+  return null;
 }
 
 /** Tablette (Android) bildirim planı, bildirime dokunma, geri tuşu ve arka planda kilit. */
@@ -62,6 +89,7 @@ function Layout() {
   return (
     <div className="app">
       <DeviceBridge />
+      <AppBridge />
       <header className="topbar">
         <div className="brand"><span className="brand-mark"><Icon name="drop" size={18} /></span> Yıkama Takip</div>
         <span className="spacer" />

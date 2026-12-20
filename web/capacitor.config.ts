@@ -7,6 +7,7 @@ const config: CapacitorConfig = {
   android: { allowMixedContent: false },
   plugins: {
     LocalNotifications: { smallIcon: 'ic_stat_drop', iconColor: '#0b6bcb' },
+    PushNotifications: { presentationOptions: ['alert', 'sound'] },
   },
 };
 

@@ -59,6 +59,8 @@ export interface DataStore {
   readPlate(image: Blob): Promise<string>;
 
   enablePush(uid: string): Promise<void>;
+  /** Telefon uygulaması: cihazın bildirim jetonunu kullanıcıya ekler */
+  addPushToken?(uid: string, token: string): Promise<void>;
   /** İzin zaten verilmişse jetonu sessizce yeniler (jetonlar zamanla değişir) */
   refreshPush?(uid: string): Promise<void>;
   /** Yalnız demo: gün sonu bildirimini hemen üretir ve metnini döndürür */

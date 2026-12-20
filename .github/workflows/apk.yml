@@ -1,4 +1,5 @@
-# Tablet (Android) uygulamasını derler ve "tablet-son" sürüm sayfasına YikamaTakip.apk olarak koyar.
+# Telefon (Android) uygulamasını derler ve "tablet-son" sürüm sayfasına YikamaTakip.apk olarak koyar
+# (adres değişmesin diye sürüm etiketi eski adıyla kalır).
 # Gerekli tek gizli: ANDROID_SIGNING_SEED (depo → Settings → Secrets and variables → Actions).
 # Bu parolayı hiç değiştirmeyin: değişirse yeni APK eski uygulamanın üzerine kurulamaz.
 name: APK oluştur
@@ -6,7 +7,7 @@ name: APK oluştur
 on:
   workflow_dispatch:
   push:
-    paths: ['web/**', 'shared/**', 'scripts/android-keystore.py', '.github/workflows/apk.yml', 'package-lock.json']
+    paths: ['web/**', 'shared/**', 'firebase.json', 'scripts/android-keystore.py', '.github/workflows/apk.yml', 'package-lock.json']
 
 permissions:
   contents: write
@@ -39,7 +40,10 @@ jobs:
         run: npx vitest run --project shared --project web
 
       - name: Uygulamayı derle
-        run: npm run build:tablet
+        run: |
+          # Bildirimler yalnız Firebase'in Android dosyası depodaysa açılır (yoksa uygulama bildirimsiz çalışır)
+          if [ -s web/android/app/google-services.json ]; then export VITE_NATIVE_PUSH=1; else echo "::notice::google-services.json yok: telefon bildirimleri kapalı derlenir."; fi
+          npm run build:app
 
       - name: İmza anahtarı
         id: key
@@ -78,15 +82,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Güvenlik: imza önceki sürümle aynı değilse yayınlama (aksi halde tablete güncelleme kurulamaz)
+          # Güvenlik: imza önceki sürümle aynı değilse yayınlama (aksi halde telefonlara güncelleme kurulamaz)
           OLD=$(gh release view tablet-son --json body --jq .body 2>/dev/null | sed -n 's/.*İmza: \([0-9a-f:]*\).*/\1/p' || true)
           if [ -n "$OLD" ] && [ "$OLD" != "${{ steps.key.outputs.cert }}" ]; then
             echo "::error::İmza değişti ($OLD → ${{ steps.key.outputs.cert }}). ANDROID_SIGNING_SEED değiştirilmiş olabilir; APK yayınlanmadı."
             exit 1
           fi
-          NOTES="Sürüm $(TZ=Europe/Istanbul date +%Y.%m.%d-%H%M). Tablete kurmak için aşağıdaki YikamaTakip.apk dosyasını indirin. İmza: ${{ steps.key.outputs.cert }}"
+          NOTES="Sürüm $(TZ=Europe/Istanbul date +%Y.%m.%d-%H%M). Telefona kurmak için aşağıdaki YikamaTakip.apk dosyasını indirin. İmza: ${{ steps.key.outputs.cert }}"
           gh release view tablet-son >/dev/null 2>&1 || gh release create tablet-son --target "${{ github.sha }}" --title "Tablet uygulaması (APK)" --notes "$NOTES"
-          gh release edit tablet-son --notes "$NOTES"
+          gh release edit tablet-son --title "Yıkama Takip uygulaması (APK)" --notes "$NOTES"
           gh release upload tablet-son YikamaTakip.apk --clobber
 
       - name: Gizli dosyaları sil

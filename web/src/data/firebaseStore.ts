@@ -91,7 +91,10 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
         unsubUser?.();
         unsubUser = null;
         if (!u) return cb(null);
-        unsubUser = onSnapshot(doc(db, 'users', u.uid), (s) => {
+        // Yalnız sunucunun onayladığı hâli kullanılır: kurulumda kendi yazdığımız belge
+        // henüz sunucuya ulaşmadan ekran açılırsa listeler kuralca reddedilip kapanırdı.
+        unsubUser = onSnapshot(doc(db, 'users', u.uid), { includeMetadataChanges: true }, (s) => {
+          if (s.metadata.hasPendingWrites) return;
           const d = s.data();
           cb(d ? { uid: u.uid, name: d.name, role: d.role, email: u.email ?? undefined } : null);
         }, () => cb(null));
@@ -214,6 +217,7 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
       return ocrInBrowser(image);
     },
 
+    async addPushToken(uid, token) { await updateDoc(doc(db, 'users', uid), { fcmTokens: arrayUnion(token) }); },
     async enablePush(uid) {
       const token = await enableFcmPush(app, opts.vapidKey);
       await updateDoc(doc(db, 'users', uid), { fcmTokens: arrayUnion(token) });

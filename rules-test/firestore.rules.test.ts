@@ -43,6 +43,11 @@ describe('firestore kuralları', () => {
   it('personel dayKey değerini sahteleyerek geçmiş güne yazamaz', async () => {
     await assertFails(setDoc(doc(staff(), `visits/${yesterday}_34ABC123`), { ...visitData(yesterday, 'staff1'), dayKey: dayKeyOf(today) }));
   });
+  it('henüz üye olmayan hesap kendi (olmayan) kullanıcı belgesini okuyabilir, başkasınınkini okuyamaz', async () => {
+    const yeni = env.authenticatedContext('yeni').firestore();
+    await assertSucceeds(getDoc(doc(yeni, 'users/yeni')));
+    await assertFails(getDoc(doc(yeni, 'users/staff1')));
+  });
   it('personel geçmiş ziyareti önce dayKey güncelleyip sonra silemez', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), `visits/${yesterday}_34ABC123`), { date: yesterday, dayKey: dayKeyOf(yesterday), plateNorm: '34ABC123', markedBy: 'admin1', markedAt: serverTimestamp() });
