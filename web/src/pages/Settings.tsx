@@ -12,6 +12,7 @@ import { formatDateTr } from './DayView';
 import { LocalSettings } from './LocalSettings';
 import { IS_NATIVE_APP } from '../data/createStore';
 import { ChecklistCard } from './ChecklistCard';
+import { LogoCard } from './LogoCard';
 
 const ROLE_LABEL: Record<Role, string> = { admin: 'Yetkili', staff: 'Personel' };
 
@@ -129,6 +130,8 @@ export function Settings() {
           {holidays.length === 0 && <div className="empty">Tatil günü yok.</div>}
         </div>
       </div>
+
+      {store.kind !== 'local' && <LogoCard />}
 
       {store.kind === 'local' ? <LocalSettings onToast={setToast} /> : (
       <div className="card">

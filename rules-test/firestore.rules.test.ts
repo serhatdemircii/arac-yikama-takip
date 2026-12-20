@@ -52,6 +52,16 @@ describe('firestore kuralları', () => {
     await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'meta/surum')));
     await assertFails(setDoc(doc(admin(), 'meta/surum'), { versionCode: 9 }));
   });
+  it('kurum logosunu herkes okur; yalnız yönetici, makul boyutta resim olarak yazar ya da siler', async () => {
+    const png = 'data:image/png;base64,' + 'A'.repeat(1000);
+    await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'meta/logo')));
+    await assertFails(setDoc(doc(staff(), 'meta/logo'), { data: png }));
+    await assertSucceeds(setDoc(doc(admin(), 'meta/logo'), { data: png }));
+    await assertFails(setDoc(doc(admin(), 'meta/logo'), { data: 'data:image/png;base64,' + 'A'.repeat(400000) }));
+    await assertFails(setDoc(doc(admin(), 'meta/logo'), { data: 'javascript:alert(1)' }));
+    await assertFails(setDoc(doc(admin(), 'meta/logo'), { data: png, baska: 1 }));
+    await assertSucceeds(deleteDoc(doc(admin(), 'meta/logo')));
+  });
   it('personel geçmiş ziyareti önce dayKey güncelleyip sonra silemez', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), `visits/${yesterday}_34ABC123`), { date: yesterday, dayKey: dayKeyOf(yesterday), plateNorm: '34ABC123', markedBy: 'admin1', markedAt: serverTimestamp() });

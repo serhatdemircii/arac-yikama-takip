@@ -54,6 +54,15 @@ service cloud.firestore {
 
     // İlk kurulum: hiç kurulum yapılmamışken ilk giren kişi kendini yönetici yapar (users + meta/setup aynı anda)
     function setupDoc() { return /databases/$(database)/documents/meta/setup; }
+    // Kurum logosu: giriş ekranında da görünür; yönetici küçültülmüş resim olarak yükler
+    match /meta/logo {
+      allow read: if true;
+      allow delete: if isAdmin();
+      allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['data', 'at'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 300000
+        && request.resource.data.data.matches('data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+');
+    }
+
     // Uygulama içi güncelleme bilgisi: yalnız GitHub iş akışı (hizmet hesabı) yazar
     match /meta/surum {
       allow read: if true;

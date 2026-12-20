@@ -194,6 +194,16 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
       await b.commit();
     },
     async setRole(uid, role) { await updateDoc(doc(db, 'users', uid), { role }); },
+    watchLogo(cb) {
+      return onSnapshot(doc(db, 'meta', 'logo'), (s) => {
+        const d = s.data()?.data;
+        cb(typeof d === 'string' && d.startsWith('data:image/') ? d : null);
+      }, () => cb(null));
+    },
+    async saveLogo(dataUrl) {
+      if (dataUrl) await setDoc(doc(db, 'meta', 'logo'), { data: dataUrl, at: serverTimestamp() });
+      else await deleteDoc(doc(db, 'meta', 'logo'));
+    },
     async appVersion() { return (await getDoc(doc(db, 'meta', 'surum'))).data() ?? null; },
     async hasAdmin() { return (await getDoc(doc(db, 'meta', 'setup'))).exists(); },
     async createFirstAdmin({ name, login, password }) {

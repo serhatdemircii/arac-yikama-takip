@@ -113,4 +113,19 @@ describe('Firebase veri katmanı (kartsız)', () => {
     const yanlis = make();
     await expect(yanlis.signIn('0533 111 22 33', 'yanlis1')).rejects.toThrow('Telefon numarası veya şifre hatalı.');
   });
+
+  it('kurum logosu: yönetici yükler, giriş yapmamış ekran görür, kaldırınca kaybolur', async () => {
+    const boss = make();
+    await boss.createFirstAdmin!({ name: 'Serhat', login: '0532 000 00 01', password: 'gizli123' });
+    await whenUser(boss, (u) => u?.role === 'admin');
+    const guest = make();
+    const seen = (want: (d: string | null) => boolean) => new Promise<string | null>((r) => { const off = guest.watchLogo!((d) => { if (want(d)) { queueMicrotask(() => off()); r(d); } }); });
+    const DATA = 'data:image/png;base64,QUJD';
+    const got = seen((d) => d === DATA);
+    await boss.saveLogo!(DATA);
+    expect(await got).toBe(DATA);
+    const gone = seen((d) => d === null);
+    await boss.saveLogo!(null);
+    expect(await gone).toBeNull();
+  });
 });

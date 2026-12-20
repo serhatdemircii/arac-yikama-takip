@@ -1,17 +1,17 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
-import { useStore } from '../data/StoreContext';
+import { useLogo, useStore } from '../data/StoreContext';
 import { Icon } from '../Icon';
 
 /** Giriş ve ilk kurulum ekranlarının ortak çerçevesi: üstte köpüklü mavi karşılama, altta kart */
 function LoginShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+  const logo = useLogo();
   return (
     <div className="login">
       <header className="login-hero">
         <div className="bubbles" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <span key={i} />)}</div>
-        <WashArt />
-        <div className="login-org">Vakıf Katılım</div>
+        {logo ? <img className="login-logo-img" src={logo} alt="Kurum logosu" /> : <><WashArt /><div className="login-org">Vakıf Katılım</div></>}
         <h1>{title}</h1>
         <p>{subtitle}</p>
         <svg className="login-wave" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">

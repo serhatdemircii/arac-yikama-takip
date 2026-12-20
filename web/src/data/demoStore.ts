@@ -22,6 +22,7 @@ interface DemoState {
   visits: { date: string; plateNorm: string; markedAt: string; markedBy: string; washedBy?: string; washedByName?: string; km?: number; checks?: string[] }[];
   holidays: string[];
   settings: Settings;
+  logo?: string | null;
   users: AppUser[];
   currentUid: string | null;
 }
@@ -182,6 +183,8 @@ export function createDemoStore(
 
     watchSettings: (cb) => watch(() => ({ ...state.settings, checklist: [...state.settings.checklist] }), cb),
     async saveSettings(s) { state.settings = { ...state.settings, ...s }; save(); },
+    watchLogo: (cb) => watch(() => state.logo ?? null, cb),
+    async saveLogo(d) { state.logo = d; save(); },
     async setHoliday(date, holiday) {
       state.holidays = holiday ? [...new Set([...state.holidays, date])] : state.holidays.filter((d) => d !== date); save();
     },

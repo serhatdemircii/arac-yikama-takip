@@ -18,7 +18,7 @@ import { ConfirmProvider, useConfirm } from './Confirm';
 import { Setup } from './pages/Setup';
 import { PinSheet } from './pages/PinSheet';
 import { holdLock, lockOnHide, releaseLock } from './lib/lockHold';
-import { useLocal } from './data/StoreContext';
+import { useLocal, useLogo } from './data/StoreContext';
 import { IS_NATIVE_APP, NATIVE_PUSH } from './data/createStore';
 
 function useNotificationClicks() {
@@ -45,6 +45,13 @@ const onAppResume = (cb: () => void) => {
     .then((h) => { if (gone) h.remove(); else off = () => { h.remove(); }; }).catch(() => {});
   return () => { gone = true; off?.(); };
 };
+
+function BrandMark() {
+  const logo = useLogo();
+  return logo
+    ? <span className="brand-mark brand-logo"><img src={logo} alt="" /></span>
+    : <span className="brand-mark"><Icon name="drop" size={18} /></span>;
+}
 
 function NativeUpdate() {
   const store = useStore();
@@ -113,7 +120,7 @@ function Layout() {
       <DeviceBridge />
       <AppBridge />
       <header className="topbar">
-        <div className="brand"><span className="brand-mark"><Icon name="drop" size={18} /></span><span className="brand-text"><small>Vakıf Katılım</small>Yıkama Takip</span></div>
+        <div className="brand"><BrandMark /><span className="brand-text"><small>Vakıf Katılım</small>Yıkama Takip</span></div>
         <span className="spacer" />
         {store.kind === 'demo' && <span className="badge">DEMO</span>}
         {store.kind === 'local' ? <AdminLock admin={admin} /> : (

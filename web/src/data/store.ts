@@ -51,6 +51,10 @@ export interface DataStore {
   /** Firebase: ilk kurulum yapılmış mı (yönetici var mı) — giriş yapmadan okunur */
   hasAdmin?(): Promise<boolean>;
   /** Firebase: ilk yöneticiyi oluşturur ve onunla giriş yapar (yalnız kurulumdan önce) */
+  /** Kurum logosu (data URL); yoksa null */
+  watchLogo?(cb: (dataUrl: string | null) => void): Unsub;
+  /** Yalnız yönetici: logoyu kaydeder (null: kaldırır) */
+  saveLogo?(dataUrl: string | null): Promise<void>;
   /** Uygulama içi güncelleme bilgisi (meta/surum) */
   appVersion?(): Promise<unknown>;
   createFirstAdmin?(input: { name: string; login: string; password: string }): Promise<void>;

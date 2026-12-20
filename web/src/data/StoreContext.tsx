@@ -48,6 +48,10 @@ export function useLocal(): LocalState | null {
 }
 
 /** Her aracın son km kaydı (yalnız tablet/demo; Firebase'de boş) */
+export function useLogo(): string | null {
+  const s = useStore();
+  return useWatch<string | null>((cb) => (s.watchLogo ? s.watchLogo(cb) : () => {}), null, [s]);
+}
 export function useLastKms(): Map<string, number> {
   const s = useStore();
   return useWatch<Map<string, number>>((cb) => (s.watchLastKms ? s.watchLastKms(cb) : () => {}), new Map(), [s]);
