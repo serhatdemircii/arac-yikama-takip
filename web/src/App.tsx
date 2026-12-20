@@ -13,6 +13,7 @@ import { Reports } from './pages/Reports';
 import { Settings } from './pages/Settings';
 import { DayDetail } from './pages/DayDetail';
 import { Icon } from './Icon';
+import { UpdateBanner } from './UpdateBanner';
 import { ConfirmProvider, useConfirm } from './Confirm';
 import { Setup } from './pages/Setup';
 import { PinSheet } from './pages/PinSheet';
@@ -34,6 +35,18 @@ function useNotificationClicks() {
 }
 
 /** Telefon uygulaması: Android geri tuşu ve (yönetici için) gün sonu bildirim kaydı */
+// Uygulama içi güncelleme (yalnız Android uygulamasında)
+const deviceUpdate = () => import('./lib/appUpdate').then((m) => m.checkDeviceUpdate(import.meta.env.VITE_FIREBASE_PROJECT_ID));
+// Capacitor başka adrese gidişi telefonun tarayıcısında açar; APK oradan iner
+const openExternal = (url: string) => { window.location.href = url; };
+const onAppResume = (cb: () => void) => {
+  let off: (() => void) | null = null;
+  let gone = false;
+  import('@capacitor/app').then(({ App: CapApp }) => CapApp.addListener('resume', cb))
+    .then((h) => { if (gone) h.remove(); else off = () => { h.remove(); }; }).catch(() => {});
+  return () => { gone = true; off?.(); };
+};
+
 function AppBridge() {
   const store = useStore();
   const { user } = useAuth();
@@ -172,6 +185,7 @@ export function App({ store }: { store: DataStore }) {
       <AuthProvider>
         <ConfirmProvider>
         <Router>
+          {IS_NATIVE_APP && <UpdateBanner check={deviceUpdate} open={openExternal} onResume={onAppResume} />}
           <Routes>
             <Route path="/giris" element={<Login />} />
             <Route element={<RequireRole><LocalGate><Layout /></LocalGate></RequireRole>}>

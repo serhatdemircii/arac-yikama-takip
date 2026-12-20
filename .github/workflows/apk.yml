@@ -7,7 +7,7 @@ name: APK oluştur
 on:
   workflow_dispatch:
   push:
-    paths: ['web/**', 'shared/**', 'firebase.json', 'scripts/android-keystore.py', '.github/workflows/apk.yml', 'package-lock.json']
+    paths: ['web/**', 'shared/**', 'firebase.json', 'scripts/apk-yayinla.mjs', 'scripts/android-keystore.py', '.github/workflows/apk.yml', 'package-lock.json']
 
 permissions:
   contents: write
@@ -66,6 +66,7 @@ jobs:
           echo "cert=$(grep '^CERT_SHA256=' "$RUNNER_TEMP/ks.env" | cut -d= -f2)" >> "$GITHUB_OUTPUT"
 
       - name: APK
+        id: apk
         working-directory: web/android
         run: |
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/ks.p12"
@@ -73,6 +74,7 @@ jobs:
           # Her derlemede büyüyen sürüm numarası: 2026-01-01'den beri geçen dakika (iş akışı yeniden adlansa da bozulmaz)
           export VERSION_CODE="$(( ($(date -u +%s) - 1767225600) / 60 ))"
           export VERSION_NAME="$(TZ=Europe/Istanbul date +%Y.%m.%d-%H%M)"
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"; echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/YikamaTakip.apk"
           ls -la "$GITHUB_WORKSPACE/YikamaTakip.apk"
@@ -92,6 +94,15 @@ jobs:
           gh release view tablet-son >/dev/null 2>&1 || gh release create tablet-son --target "${{ github.sha }}" --title "Tablet uygulaması (APK)" --notes "$NOTES"
           gh release edit tablet-son --title "Yıkama Takip uygulaması (APK)" --notes "$NOTES"
           gh release upload tablet-son YikamaTakip.apk --clobber
+
+      - name: Uygulama içi güncellemeyi yayınla
+        # Telefonlardaki uygulama açılınca buraya bakar ve "Yeni sürüm var" der
+        if: steps.key.outputs.publish == 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then echo "::warning::FIREBASE_SERVICE_ACCOUNT yok: uygulama içi güncelleme yayınlanmadı."; exit 0; fi
+          node scripts/apk-yayinla.mjs YikamaTakip.apk "${{ steps.apk.outputs.code }}" "${{ steps.apk.outputs.name }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Gizli dosyaları sil
         if: always()
