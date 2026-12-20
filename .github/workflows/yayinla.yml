@@ -54,4 +54,6 @@ jobs:
         if: steps.sa.outputs.var == 'true'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: node scripts/kurallar-yayinla.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -o pipefail
+          node scripts/kurallar-yayinla.mjs | tee -a "$GITHUB_STEP_SUMMARY"

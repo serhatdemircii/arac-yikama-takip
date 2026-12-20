@@ -21,7 +21,8 @@ async function call(method, url, body, raw) {
     body: raw ?? (body ? JSON.stringify(body) : undefined),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(`${method} ${url.replace(API, '')} → ${res.status} ${text.slice(0, 400)}`);
+  // GitHub gizli değerin satırlarını ({, } gibi) maskeler: ileti tek satır ve köşeli parantezsiz yazılır
+  if (!res.ok) throw new Error(`${method} ${url.replace(API, '')} → ${res.status} ${text.replace(/[{}]/g, ' ').replace(/\s+/g, ' ').slice(0, 600)}`);
   return text ? JSON.parse(text) : {};
 }
 

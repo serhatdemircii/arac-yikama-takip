@@ -102,6 +102,7 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then echo "::warning::FIREBASE_SERVICE_ACCOUNT yok: uygulama içi güncelleme yayınlanmadı."; exit 0; fi
+          set -o pipefail
           node scripts/apk-yayinla.mjs YikamaTakip.apk "${{ steps.apk.outputs.code }}" "${{ steps.apk.outputs.name }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Gizli dosyaları sil

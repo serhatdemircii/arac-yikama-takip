@@ -1,0 +1,35 @@
+# Sürüm sayfasındaki son APK'yı uygulama içi güncelleme yerine (Firebase Hosting) yeniden koyar.
+# Normalde "APK oluştur" bunu kendisi yapar; bu yalnız elle yeniden denemek içindir.
+name: Güncellemeyi yeniden yayınla
+
+on:
+  workflow_dispatch:
+    inputs:
+      kod:
+        description: "Sürüm kodu (0 = telefonlara güncelleme uyarısı çıkmaz)"
+        required: true
+        default: "0"
+
+permissions:
+  contents: read
+
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          KOD: ${{ inputs.kod }}
+        run: |
+          set -o pipefail
+          gh release download tablet-son --pattern YikamaTakip.apk --dir .
+          npm install --no-save --no-audit --no-fund firebase-admin@13.10.0 >/dev/null
+          NAME=$(gh release view tablet-son --json body --jq .body | sed -n 's/^Sürüm \([0-9.-]*\)\. .*/\1/p')
+          node scripts/apk-yayinla.mjs YikamaTakip.apk "$KOD" "${NAME:-bilinmiyor}" | tee -a "$GITHUB_STEP_SUMMARY"
