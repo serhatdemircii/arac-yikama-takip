@@ -9,6 +9,8 @@ export interface Vehicle {
   lastServiceKm?: number;
   /** Bu araca özel bakım aralığı (yoksa ayarlardaki ortak aralık) */
   serviceIntervalKm?: number;
+  /** Personel okuma ekranından eklediyse: ekleyen ve yöneticiye bildirildi mi (yönetici düzenleyince silinir) */
+  addedBy?: string; addedByName?: string; addedNotified?: boolean;
 }
 export interface Visit {
   date: string; dayKey: number; plateNorm: string; markedAt: Date; markedBy: string;

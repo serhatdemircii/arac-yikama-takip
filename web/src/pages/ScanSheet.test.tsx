@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Vehicle } from '@ayt/shared';
 import { Today } from './Today';
@@ -109,5 +109,49 @@ describe('Yıkayan personel', () => {
     await user.click(await screen.findByRole('button', { name: 'Kontrole geç' }));
     await user.click(await screen.findByRole('button', { name: /Yıkananlar/ }));
     expect((await screen.findAllByText(/Demo Personel ·/)).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Kayıtsız araç', () => {
+  async function unknown(as: 'yetkili' | 'personel') {
+    const r = await setup(() => '06 ZZ 999', as);
+    expect(await screen.findByText('06 ZZ 999 kayıtlı değil.')).toBeInTheDocument();
+    expect(screen.getByText('Plaka yanlış okunduysa düzeltin ya da yeni aracı kaydedin.')).toBeInTheDocument();
+    await r.user.click(screen.getByRole('button', { name: 'Bu aracı kaydet' }));
+    const form = await screen.findByRole('dialog', { name: 'Yeni araç' });
+    expect(within(form).getByLabelText('Plaka')).toHaveValue('06 ZZ 999');
+    await r.user.type(within(form).getByLabelText('Sahibi / sorumlusu'), 'Mehmet');
+    await r.user.click(within(form).getByRole('button', { name: 'Kaydet ve kontrole geç' }));
+    await completeWashCheck(r.user);
+    expect(await screen.findByText('71 / 101 yıkandı')).toBeInTheDocument();
+    return firstValue<Vehicle[]>((cb) => r.store.watchVehicles(cb)).find((v) => v.plateNorm === '06ZZ999')!;
+  }
+
+  it('personel kayıtsız aracı kaydeder, kontrol açılır; araç personel ekledi diye işaretlenir', async () => {
+    const v = await unknown('personel');
+    expect(v).toMatchObject({ ownerName: 'Mehmet', active: true, addedBy: 'demo-staff', addedByName: 'Demo Personel', addedNotified: false });
+    expect(v.washDays).toHaveLength(1);
+  });
+
+  it('yönetici kaydederse personel işareti olmaz', async () => {
+    const v = await unknown('yetkili');
+    expect(v.addedBy).toBeUndefined();
+    expect(v.addedNotified).toBeUndefined();
+  });
+
+  it('elle yazılan kayıtsız plakada da kaydetme seçeneği çıkar', async () => {
+    const { user } = await setup(() => new Error('ağ'));
+    await user.type(await screen.findByLabelText('Plakayı yazın'), '06ZZ999');
+    expect(screen.getByText('06 ZZ 999 kayıtlı değil.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bu aracı kaydet' })).toBeInTheDocument();
+  });
+
+  it('gün seçilmezse kaydetmez', async () => {
+    const { user } = await setup(() => '06 ZZ 999');
+    await user.click(await screen.findByRole('button', { name: 'Bu aracı kaydet' }));
+    const form = await screen.findByRole('dialog', { name: 'Yeni araç' });
+    for (const b of within(form).getAllByRole('button', { pressed: true })) await user.click(b);
+    await user.click(within(form).getByRole('button', { name: 'Kaydet ve kontrole geç' }));
+    expect(within(form).getByText('En az bir yıkama günü seçin')).toBeInTheDocument();
   });
 });

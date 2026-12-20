@@ -53,7 +53,8 @@ export function VehicleForm({ vehicle, vehicles, today, onSave, onClose }: Props
     const serviceIntervalKm = parseKm(intervalKm);
     if (lastServiceKm === false) return setError("Son bakım km'si geçersiz");
     if (serviceIntervalKm === false || serviceIntervalKm === 0) return setError('Bakım aralığı geçersiz');
-    const { lastServiceKm: _a, serviceIntervalKm: _b, ...rest } = vehicle ?? ({} as Partial<Vehicle>);
+    // yönetici kaydedince personel ekleme işareti de kalkar
+    const { lastServiceKm: _a, serviceIntervalKm: _b, addedBy: _c, addedByName: _d, addedNotified: _e, ...rest } = vehicle ?? ({} as Partial<Vehicle>);
     setBusy(true);
     try {
       await onSave({

@@ -41,3 +41,10 @@ it('bakım km geçilince uyarı ve "Bakım yapıldı" ile sıfırlama', async ()
   expect(vs.find((v) => v.plateNorm === car.plateNorm)!.lastServiceKm).toBe(50100);
   expect(screen.queryByText('Bakım zamanı geçti')).not.toBeInTheDocument();
 });
+
+it('personelin eklediği araçta etiket görünür', async () => {
+  const store = await renderWithStore(<Vehicles />, 'yetkili');
+  await store.saveVehicle({ plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'Mehmet', ownerPhone: '', note: '', washDays: [1],
+    active: true, createdDate: '2026-12-01', deactivatedDate: null, addedBy: 'st-ali', addedByName: 'Ali Kaya', addedNotified: false });
+  expect(await screen.findByText('Personel ekledi: Ali Kaya')).toBeInTheDocument();
+});

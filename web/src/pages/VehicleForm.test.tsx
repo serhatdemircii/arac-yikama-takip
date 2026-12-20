@@ -75,3 +75,14 @@ it('son bakım km ve araca özel aralık kaydedilir; boş aralık ortak ayarı k
   await user.click(screen.getByRole('button', { name: 'Kaydet' }));
   expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ lastServiceKm: 40000, serviceIntervalKm: 15000 }));
 });
+
+it('yönetici düzenleyip kaydedince "personel ekledi" işareti kalkar', async () => {
+  const onSave = vi.fn(async () => {});
+  const v = { ...existing, addedBy: 'st1', addedByName: 'Ali', addedNotified: true };
+  render(<VehicleForm vehicle={v} vehicles={[v]} today="2026-12-19" onSave={onSave} onClose={() => {}} />);
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Kaydet' }));
+  const saved = (onSave.mock.calls[0] as unknown as [Vehicle])[0];
+  expect(saved).not.toHaveProperty('addedBy');
+  expect(saved).not.toHaveProperty('addedByName');
+  expect(saved).not.toHaveProperty('addedNotified');
+});

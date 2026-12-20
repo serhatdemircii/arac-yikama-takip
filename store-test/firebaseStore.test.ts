@@ -1,4 +1,5 @@
 // Firebase veri katmanı, gerçek kurallarla emülatöre karşı (npm run test:store)
+import type { Vehicle } from '@ayt/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFirebaseStore } from '../web/src/data/firebaseStore';
 import type { AppUser, DataStore } from '../web/src/data/store';
@@ -48,6 +49,12 @@ describe('Firebase veri katmanı (kartsız)', () => {
     const today = istanbulDate(new Date());
     await boss.saveVehicle({ plateNorm: '34ABC123', plate: '34 ABC 123', ownerName: 'A', ownerPhone: '', note: '', washDays: [0, 1, 2, 3, 4, 5, 6], active: true, createdDate: today, deactivatedDate: null });
     await ali.markArrived(today, '34ABC123', me.uid, { uid: me.uid, name: me.name }, { km: 100, checks: ['Dış yıkama'] });
+
+    // okuma ekranından kayıtsız araç: personel yeni aracı kendi adıyla ekler, var olanı değiştiremez
+    const yeni = { plateNorm: '06AB1234', plate: '06 AB 1234', ownerName: 'M', ownerPhone: '', note: '', washDays: [1] as Vehicle['washDays'],
+      active: true, createdDate: today, deactivatedDate: null, addedBy: me.uid, addedByName: me.name, addedNotified: false };
+    await ali.saveVehicle(yeni);
+    await expect(ali.saveVehicle({ ...yeni, ownerName: 'Değişti' })).rejects.toThrow();
   });
 
   it('yönetici rol değiştirir ve erişimi kaldırır', async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { extractPlates, formatPlate, isExpected, matchPlate, normalizePlate } from '@ayt/shared';
-import type { Vehicle } from '@ayt/shared';
+import { extractPlates, formatPlate, isExpected, isValidPlate, matchPlate, normalizePlate, weekdayOf } from '@ayt/shared';
+import type { Vehicle, Weekday } from '@ayt/shared';
+import { DayPicker } from './VehicleForm';
 import { useLocal, useStore, useWashers } from '../data/StoreContext';
 import { useAuth } from '../auth/AuthProvider';
 import type { WasherRef } from '../data/store';
@@ -64,6 +65,29 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
   const typedNorm = normalizePlate(typed);
   const typedVehicle = typed ? vehicles.find((v) => v.plateNorm === typedNorm) ?? null : null;
   const shown = typed ? typedVehicle : state.kind === 'done' ? state.vehicle : null;
+  // kayıtsız ama geçerli plaka: belirgin uyarı ve "Bu aracı kaydet"
+  const unknownPlate = typed
+    ? (!typedVehicle && isValidPlate(typedNorm) ? typedNorm : null)
+    : state.kind === 'done' && !state.vehicle && state.plate ? normalizePlate(state.plate) : null;
+  const [adding, setAdding] = useState<string | null>(null);
+
+  async function addVehicle(v: Vehicle) {
+    const staff = user?.role !== 'admin';
+    const nv: Vehicle = staff && user
+      ? { ...v, addedBy: user.uid, addedByName: user.name, addedNotified: false }
+      : v;
+    await store.saveVehicle(nv);
+    setAdding(null);
+    await mark(nv);
+  }
+
+  if (adding) {
+    return (
+      <Modal title="Yeni araç" onClose={() => setAdding(null)}>
+        <QuickAdd plateNorm={adding} date={date} vehicles={vehicles} onSave={addVehicle} />
+      </Modal>
+    );
+  }
 
   async function mark(v: Vehicle) {
     setBusy(true);
@@ -95,12 +119,16 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
           </div>
         )}
 
+        {unknownPlate && (
+          <div className="notice unknown-plate">
+            <span className="plate big muted-plate">{formatPlate(unknownPlate)}</span>
+            <p style={{ margin: '8px 0 4px', fontWeight: 700 }}>{formatPlate(unknownPlate)} kayıtlı değil.</p>
+            <p style={{ margin: '0 0 10px' }}>Plaka yanlış okunduysa düzeltin ya da yeni aracı kaydedin.</p>
+            <button className="btn primary block" onClick={() => setAdding(unknownPlate)}><Icon name="plus" size={18} /> Bu aracı kaydet</button>
+          </div>
+        )}
         {!typed && state.kind === 'done' && !state.vehicle && (
           <>
-            <div className="scan-result">
-              <span className="plate big muted-plate">{formatPlate(state.plate ?? '')}</span>
-              <div className="muted">Bu plaka kayıtlı değil.</div>
-            </div>
             {state.near.length > 0 && (
               <>
                 <h3 className="scan-h">Bunu mu demek istediniz?</h3>
@@ -132,11 +160,49 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
               <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Yanlış okunduysa düzeltin"
                 autoCapitalize="characters" autoComplete="off" spellCheck={false} />
             </label>
-            {typed && !typedVehicle && typedNorm.length >= 5 && <p className="muted">Bu plaka kayıtlı değil.</p>}
+            {typed && !typedVehicle && !unknownPlate && typedNorm.length >= 5 && <p className="muted">Bu plaka kayıtlı değil.</p>}
             <button className="btn block" onClick={onRetake}><Icon name="camera" size={18} /> Tekrar çek</button>
           </>
         )}
       </div>
     </Modal>
+  );
+}
+
+/** Okuma ekranından hızlı araç kaydı: plaka, sahibi, yıkama günü (bugün seçili) */
+function QuickAdd({ plateNorm, date, vehicles, onSave }: { plateNorm: string; date: string; vehicles: Vehicle[]; onSave: (v: Vehicle) => Promise<void> }) {
+  const [plate, setPlate] = useState(formatPlate(plateNorm));
+  const [ownerName, setOwnerName] = useState('');
+  const [ownerPhone, setOwnerPhone] = useState('');
+  const [washDays, setWashDays] = useState<Weekday[]>([weekdayOf(date)]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const norm = normalizePlate(plate);
+    if (!isValidPlate(norm)) return setError('Geçersiz plaka');
+    if (vehicles.some((v) => v.plateNorm === norm)) return setError('Bu plaka zaten kayıtlı');
+    if (washDays.length === 0) return setError('En az bir yıkama günü seçin');
+    setBusy(true);
+    try {
+      await onSave({ plateNorm: norm, plate: formatPlate(norm), ownerName: ownerName.trim(), ownerPhone: ownerPhone.trim(),
+        washDays, note: '', active: true, createdDate: date, deactivatedDate: null });
+    } catch {
+      setError('Kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <label>Plaka<input value={plate} onChange={(e) => { setPlate(e.target.value); setError(''); }} autoCapitalize="characters" autoComplete="off" /></label>
+      <label>Sahibi / sorumlusu<input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} /></label>
+      <label>Telefon<input type="tel" value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} placeholder="05xx xxx xx xx" /></label>
+      <div className="muted" style={{ marginTop: 10 }}>Yıkama günü</div>
+      <DayPicker value={washDays} onChange={(d) => { setWashDays(d); setError(''); }} />
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn primary block" disabled={busy}>Kaydet ve kontrole geç</button>
+    </form>
   );
 }

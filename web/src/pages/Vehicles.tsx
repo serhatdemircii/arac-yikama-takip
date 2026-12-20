@@ -58,6 +58,7 @@ export function Vehicles() {
             <div className="main">
               <div className="sub" style={{ marginTop: 0, color: 'var(--text)' }}>{v.ownerName || '—'}</div>
               <div className="sub">{v.washDays.map((d) => WEEKDAY_SHORT[d]).join(', ')}{v.note ? ` · ${v.note}` : ''}{lastKms.has(v.plateNorm) ? ` · Son km: ${lastKms.get(v.plateNorm)!.toLocaleString('tr-TR')}` : ''}</div>
+              {v.addedBy && <div className="sub"><span className="pill blue">Personel ekledi: {v.addedByName || 'personel'}</span></div>}
               {v.active && st.state === 'soon' && <div className="sub service-soon">🔧 Bakıma {st.remaining!.toLocaleString('tr-TR')} km kaldı</div>}
               {v.active && st.state === 'due' && <div className="sub service-due" role="status">Bakım zamanı geçti</div>}
             </div>
