@@ -17,6 +17,16 @@ service cloud.firestore {
     match /vehicles/{plate} {
       allow read: if member();
       allow write: if isAdmin();
+      // okuma ekranında kayıtsız araç: personel yalnız YENİ araç ekler, kendi adıyla; yönetici sonra düzenler
+      allow create: if member() && staffVehicle(request.resource.data);
+      function staffVehicle(d) {
+        return d.keys().hasOnly(['plateNorm', 'plate', 'ownerName', 'ownerPhone', 'washDays', 'note', 'active',
+            'createdDate', 'deactivatedDate', 'addedBy', 'addedByName', 'addedNotified'])
+          && d.plateNorm == plate && d.plate is string && d.ownerName is string && d.ownerPhone is string
+          && d.note is string && d.washDays is list && d.washDays.size() > 0 && d.createdDate is string
+          && d.active == true && d.deactivatedDate == null
+          && d.addedBy == request.auth.uid && d.addedByName is string && d.addedNotified == false;
+      }
     }
 
     match /visits/{id} {

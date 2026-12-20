@@ -48,6 +48,20 @@ describe('firestore kuralları', () => {
     await assertSucceeds(getDoc(doc(yeni, 'users/yeni')));
     await assertFails(getDoc(doc(yeni, 'users/staff1')));
   });
+  it('personel yalnız yeni araç ekler (kendi adıyla); var olanı değiştiremez, silemez', async () => {
+    const yeni = { plateNorm: '06AB1234', plate: '06 AB 1234', ownerName: 'Ali', ownerPhone: '', washDays: [1], note: '',
+      active: true, createdDate: today, deactivatedDate: null, addedBy: 'staff1', addedByName: 'Personel', addedNotified: false };
+    await assertFails(setDoc(doc(staff(), 'vehicles/06AB1234'), { ...yeni, addedBy: 'staff2' }));
+    await assertFails(setDoc(doc(staff(), 'vehicles/06AB1234'), { ...yeni, addedNotified: true }));
+    await assertFails(setDoc(doc(staff(), 'vehicles/06AB1234'), { ...yeni, lastServiceKm: 5 }));
+    await assertFails(setDoc(doc(staff(), 'vehicles/06AB9999'), yeni));
+    await assertFails(setDoc(doc(staff(), 'vehicles/06AB1234'), { ...yeni, active: false }));
+    await assertSucceeds(setDoc(doc(staff(), 'vehicles/06AB1234'), yeni));
+    await assertFails(setDoc(doc(staff(), 'vehicles/06AB1234'), { ...yeni, ownerName: 'Veli' }));
+    await assertFails(setDoc(doc(staff(), 'vehicles/34ABC123'), { ...yeni, plateNorm: '34ABC123', plate: '34 ABC 123' }));
+    await assertFails(deleteDoc(doc(staff(), 'vehicles/06AB1234')));
+    await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'vehicles/07AB1234'), { ...yeni, plateNorm: '07AB1234' }));
+  });
   it('bakım takibini üyeler okur, girişsiz okunmaz, yönetici dahil kimse yazamaz', async () => {
     await assertSucceeds(getDoc(doc(staff(), 'bakim/34ABC123')));
     await assertSucceeds(getDoc(doc(admin(), 'bakim/34ABC123')));
