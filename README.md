@@ -17,7 +17,7 @@ Her çalışan uygulamayı kendi Android telefonuna kurar ve **telefon numarası
 - **Yönetici** her şeyi görür: Bugün (yıkanan/yıkanmayan, telefonla arama), geçmiş günler, Araçlar, Raporlar, Ayarlar; personel hesaplarını açar ve kapatır; gün sonu bildirimini alır.
 - **Personel** yalnız **Bugün**'ü görür: plakayı çeker ya da yazar, kontrol maddelerini işaretler, km'yi girer → **Yıkamayı tamamla**. Yalnız kendi bugünkü işaretini geri alabilir; araç sahibi telefonlarını görmez.
 - **İlk kurulum**: uygulama ilk açılışta **İlk kurulum: yönetici hesabı oluştur** düğmesini gösterir; yönetici hesabı açılınca bu düğme bir daha çıkmaz. Personeli **Ayarlar → Kullanıcı ekle** ile ad, telefon numarası ve geçici şifreyle açarsınız (şifreyi kişiye siz verirsiniz).
-- **Şifre unutulursa**: GitHub → **Actions → Şifre sıfırla → Run workflow** → kişinin telefon numarasını yazın. Yeni 6 haneli şifre, çalışmanın özet sayfasında görünür.
+- **Şifre unutulursa** (yönetici dahil): GitHub'da **Settings → Secrets and variables → Actions** → `YENI_SIFRE` gizlisine yeni şifreyi yazın, sonra **Actions → Şifre sıfırla → Run workflow** → kişinin telefon numarasını girin. Depo herkese açık olduğu için şifre hiçbir sayfada gösterilmez.
 - **Gün sonu bildirimi**: GitHub, İstanbul saatiyle 15:00–23:30 arası yarım saatte bir **Gün sonu bildirimi** iş akışını çalıştırır; Ayarlar'daki saat geçmişse yöneticinin telefonuna bir kez bildirim gider. GitHub zamanlanmış işleri birkaç dakika geç başlatabilir; depoda 60 gün hiç değişiklik olmazsa durdurur (Actions sekmesinden yeniden açılır).
 
 **Kurulum (bir kez)**

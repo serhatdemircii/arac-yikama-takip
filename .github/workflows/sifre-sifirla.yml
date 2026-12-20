@@ -1,12 +1,15 @@
-# Personel şifresini unutursa: Actions → "Şifre sıfırla" → Run workflow → telefon numarasını yazın.
-# Yeni 6 haneli geçici şifre, çalışmanın özet (Summary) sayfasında görünür; kişiye siz iletirsiniz.
+# Şifre unutulursa (yönetici dahil):
+#  1) Settings → Secrets and variables → Actions → YENI_SIFRE adında gizli oluşturun (ya da güncelleyin),
+#     değerine kişinin yeni şifresini yazın (en az 6 karakter).
+#  2) Actions → "Şifre sıfırla" → Run workflow → kişinin telefon numarasını yazın.
+# Depo herkese açık olduğu için şifre ve numara hiçbir sayfada gösterilmez.
 name: Şifre sıfırla
 
 on:
   workflow_dispatch:
     inputs:
       telefon:
-        description: "Şifresi sıfırlanacak kişinin telefon numarası (ör. 0533 111 22 33)"
+        description: "Şifresi değiştirilecek kişinin telefon numarası (ör. 0533 111 22 33)"
         required: true
 
 permissions:
@@ -17,22 +20,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Numarayı gizle
+        env:
+          TELEFON: ${{ inputs.telefon }}
+        run: |
+          echo "::add-mask::$TELEFON"
+          D=$(printf '%s' "$TELEFON" | tr -cd '0-9'); [ -n "$D" ] && echo "::add-mask::$D"; true
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Yeni geçici şifre
+      - name: Şifreyi değiştir
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          YENI_SIFRE: ${{ secrets.YENI_SIFRE }}
           TELEFON: ${{ inputs.telefon }}
         run: |
           D="$RUNNER_TEMP/s"; mkdir -p "$D"
           npm install --prefix "$D" --no-save --no-audit --no-fund firebase-admin@13.10.0 esbuild@0.24.2 >/dev/null
           "$D/node_modules/.bin/esbuild" functions/src/sifreSifirlaCli.ts --bundle --platform=node --target=node20 --format=esm --external:firebase-admin --outfile="$D/sifre.mjs" --log-level=warning
-          P=$(node "$D/sifre.mjs" "$TELEFON")
-          echo "::add-mask::$P"
-          {
-            echo "### $TELEFON için yeni geçici şifre: \`$P\`"
-            echo "Kişi bu şifreyle giriş yapabilir. Bu sayfayı kimseyle paylaşmayın."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "Şifre sıfırlandı; yeni şifre özet sayfasında."
+          node "$D/sifre.mjs" "$TELEFON"
