@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "183230526570",
+    "project_id": "filo-takip-67226",
+    "storage_bucket": "filo-takip-67226.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:183230526570:android:cea45e908201132ab74613",
+        "android_client_info": {
+          "package_name": "com.yikamatakip.tablet"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAzKiks4DjBeg3ADPBE8fDBZBSQsv5tOKM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
