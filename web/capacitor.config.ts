@@ -2,11 +2,11 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.yikamatakip.tablet',
-  appName: 'Yıkama Takip',
+  appName: 'Vakıf Katılım Yıkama Takip',
   webDir: 'dist',
   android: { allowMixedContent: false },
   plugins: {
-    LocalNotifications: { smallIcon: 'ic_stat_drop', iconColor: '#0b6bcb' },
+    LocalNotifications: { smallIcon: 'ic_stat_drop', iconColor: '#174f93' },
     PushNotifications: { presentationOptions: ['alert', 'sound'] },
   },
 };

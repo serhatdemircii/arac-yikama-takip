@@ -14,8 +14,8 @@ export default defineConfig({
       disable: embed || local, // gömülü demo ve tablet uygulamasında servis çalışanı yok
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Araç Yıkama Takip', short_name: 'Yıkama', lang: 'tr', display: 'standalone',
-        start_url: '.', theme_color: '#0b6bcb', background_color: '#f4f6f9',
+        name: 'Vakıf Katılım Yıkama Takip', short_name: 'Yıkama Takip', lang: 'tr', display: 'standalone',
+        start_url: '.', theme_color: '#174f93', background_color: '#f4f6f9',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },

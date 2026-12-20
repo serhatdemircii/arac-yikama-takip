@@ -1,7 +1,7 @@
 /* ——— Tasarım değişkenleri (açık / koyu) ——— */
 :root {
   --bg: #f4f5f8; --surface: #ffffff; --surface-2: #f0f2f6; --ink: #0f172a; --muted: #64748b; --line: #e6e9ef;
-  --primary: #2563eb; --primary-2: #1d4ed8; --primary-soft: #e8efff; --on-primary: #fff;
+  --primary: #174f93; --primary-2: #123f78; --primary-soft: #e7eef8; --accent: #e2228c; --on-primary: #fff;
   --green: #16a34a; --green-soft: #e7f7ed; --red: #e11d48; --red-soft: #fde8ee; --amber: #c2410c; --amber-soft: #fff1e6;
   --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px rgba(15, 23, 42, .06);
   --shadow-lg: 0 12px 40px rgba(15, 23, 42, .18);
@@ -16,7 +16,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0a0e15; --surface: #141a24; --surface-2: #1b2330; --ink: #e8edf5; --muted: #8d9ab0; --line: #232c3b;
-    --primary: #4f8bff; --primary-2: #3b7bff; --primary-soft: #18264a;
+    --primary: #5b93dc; --primary-2: #4a84d0; --primary-soft: #16263f; --accent: #f0459f;
     --green: #34d399; --green-soft: #0f2e24; --red: #fb7185; --red-soft: #3a1620; --amber: #fdba74; --amber-soft: #3a2412;
     --shadow: 0 1px 2px rgba(0,0,0,.4); --shadow-lg: 0 12px 40px rgba(0,0,0,.6);
     --plate-bg: #f4f4f4; --plate-ink: #111;
@@ -47,7 +47,7 @@ a { color: var(--primary); }
   background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); }
 .brand { display: flex; gap: 8px; align-items: center; font-weight: 700; letter-spacing: -.01em; }
 .brand-mark { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+  background: linear-gradient(135deg, #2a66b3, #174f93); }
 .avatar { width: 36px; height: 36px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
   background: var(--primary-soft); color: var(--primary); font: inherit; font-weight: 700; font-size: 14px; }
 .content { flex: 1; padding: 4px 18px calc(var(--tabs) + 110px + env(safe-area-inset-bottom)); max-width: 760px; width: 100%; margin: 0 auto; }
@@ -137,8 +137,8 @@ input:focus, select:focus { outline: none; border-color: var(--primary); box-sha
 
 .fab { position: fixed; z-index: 7; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs) + 24px + env(safe-area-inset-bottom));
   display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 26px 0 22px; border-radius: 99px; border: 0; cursor: pointer;
-  color: #fff; font: inherit; font-weight: 700; font-size: 17px; background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-  box-shadow: 0 10px 30px rgba(37, 99, 235, .45), inset 0 1px 0 rgba(255,255,255,.25); }
+  color: #fff; font: inherit; font-weight: 700; font-size: 17px; background: linear-gradient(135deg, #2a66b3, #174f93);
+  box-shadow: 0 10px 30px rgba(23, 79, 147, .45), inset 0 1px 0 rgba(255,255,255,.25); }
 .fab:active { transform: translateX(-50%) scale(.97); }
 
 /* ——— Okuma kartı ——— */
@@ -189,7 +189,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .login { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; background: var(--bg); padding-bottom: 24px; }
 .login-hero { position: relative; width: 100%; overflow: hidden; color: #fff; text-align: center;
   padding: calc(34px + env(safe-area-inset-top)) 20px 74px;
-  background: radial-gradient(500px 260px at 85% 0%, #67e8f9aa, transparent 70%), linear-gradient(160deg, #0ea5e9 0%, #2563eb 55%, #1e3a8a 100%); }
+  background: radial-gradient(420px 240px at 88% 0%, rgba(226,34,140,.35), transparent 70%), radial-gradient(500px 300px at 0% 100%, rgba(96,165,250,.35), transparent 70%), linear-gradient(160deg, #1f5fae 0%, #174f93 55%, #0f3566 100%); }
+.login-org { font-size: 13px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .9; margin-top: 4px; }
 .login-hero h1 { margin: 6px 0 4px; font-size: 30px; letter-spacing: -.02em; }
 .login-hero p { margin: 0; opacity: .9; }
 .login-art { width: 170px; height: auto; display: block; margin: 0 auto; filter: drop-shadow(0 10px 18px rgba(15,23,42,.25)); }
@@ -198,7 +199,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .login-art .tire { fill: #0f172a; }
 .login-art .hub { fill: #cbd5e1; }
 .login-art .foam { fill: #fff; opacity: .85; }
-.login-art .drop { fill: #67e8f9; stroke: #fff; stroke-width: 2.5; animation: drip 2.8s ease-in-out infinite; transform-origin: 80px 30px; }
+.login-art .drop { fill: #e2228c; stroke: #fff; stroke-width: 2.5; animation: drip 2.8s ease-in-out infinite; transform-origin: 80px 30px; }
 .login-art .shine { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; opacity: .9; animation: drip 2.8s ease-in-out infinite; }
 @keyframes drip { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
 .login-wave { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 44px; }
@@ -249,3 +250,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   background: var(--primary-soft); color: var(--ink); border-bottom: 1px solid var(--line); }
 .update-banner .update-text { flex: 1; display: flex; flex-direction: column; font-size: 14px; }
 .update-banner .update-text span { color: var(--muted); font-size: 13px; }
+
+.brand-text { display: inline-flex; flex-direction: column; line-height: 1.05; }
+.brand-text small { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }

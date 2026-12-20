@@ -11,6 +11,7 @@ function LoginShell({ title, subtitle, children }: { title: string; subtitle: st
       <header className="login-hero">
         <div className="bubbles" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <span key={i} />)}</div>
         <WashArt />
+        <div className="login-org">Vakıf Katılım</div>
         <h1>{title}</h1>
         <p>{subtitle}</p>
         <svg className="login-wave" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
