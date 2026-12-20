@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { istanbulDate, dayKeyOf, addDays } from '../shared/src/schedule';
 
 let env: RulesTestEnvironment;
@@ -102,8 +102,8 @@ describe('firestore kuralları', () => {
     await assertFails(setDoc(doc(staff(), 'washers/x'), { name: 'X', active: true }));
     await assertSucceeds(setDoc(doc(admin(), 'washers/x'), { name: 'X', active: true }));
   });
-  it('personel başka bir kayıtlı yıkayan adına işaretleyebilir (ortak telefon)', async () => {
-    await assertSucceeds(setDoc(doc(staff(), `visits/${today}_34ABC123`), { ...visitData(today, 'staff1'), washedBy: 'staff2', washedByName: 'Personel 2' }));
+  it('personel başka bir yıkayan adına işaretleyemez (herkes kendi telefonunda)', async () => {
+    await assertFails(setDoc(doc(staff(), `visits/${today}_34ABC123`), { ...visitData(today, 'staff1'), washedBy: 'staff2', washedByName: 'Personel 2' }));
   });
   it('yıkayan listesine eklenmemiş eski kullanıcı kendi adına işaretleyebilir', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
@@ -127,5 +127,41 @@ describe('firestore kuralları', () => {
     await assertSucceeds(getDoc(doc(staff(), 'settings/app')));
     await assertFails(setDoc(doc(staff(), 'settings/app'), { notifyTime: '17:00' }));
     await assertSucceeds(setDoc(doc(admin(), 'settings/app'), { notifyTime: '17:00' }));
+  });
+
+  it('ilk kurulum: hiç kurulum yokken kişi kendini yönetici yapar; kurulumdan sonra kimse yapamaz', async () => {
+    const boss = env.authenticatedContext('boss').firestore();
+    await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'meta/setup')));
+    const b = writeBatch(boss);
+    b.set(doc(boss, 'users/boss'), { name: 'Patron', role: 'admin', fcmTokens: [] });
+    b.set(doc(boss, 'meta/setup'), { admin: 'boss', at: serverTimestamp() });
+    await assertSucceeds(b.commit());
+    const thief = env.authenticatedContext('thief').firestore();
+    const t = writeBatch(thief);
+    t.set(doc(thief, 'users/thief'), { name: 'X', role: 'admin', fcmTokens: [] });
+    t.set(doc(thief, 'meta/setup'), { admin: 'thief', at: serverTimestamp() });
+    await assertFails(t.commit());
+    await assertFails(setDoc(doc(thief, 'users/thief'), { name: 'X', role: 'admin', fcmTokens: [] }));
+  });
+  it('ilk kurulumda kendini yönetici yapmak için kurulum belgesi şart; başkası adına olmaz', async () => {
+    const boss = env.authenticatedContext('boss').firestore();
+    await assertFails(setDoc(doc(boss, 'users/boss'), { name: 'Patron', role: 'admin', fcmTokens: [] }));
+    const b = writeBatch(boss);
+    b.set(doc(boss, 'users/other'), { name: 'Patron', role: 'admin', fcmTokens: [] });
+    b.set(doc(boss, 'meta/setup'), { admin: 'other', at: serverTimestamp() });
+    await assertFails(b.commit());
+  });
+  it('personel yalnız kendi işaretini geri alır; yetkili hepsini', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `visits/${today}_34ABC123`), visitData(today, 'staff2'));
+      await setDoc(doc(ctx.firestore(), `visits/${today}_06AB123`), { ...visitData(today, 'staff1'), plateNorm: '06AB123' });
+    });
+    await assertFails(deleteDoc(doc(staff(), `visits/${today}_34ABC123`)));
+    await assertSucceeds(deleteDoc(doc(staff(), `visits/${today}_06AB123`)));
+    await assertSucceeds(deleteDoc(doc(admin(), `visits/${today}_34ABC123`)));
+  });
+  it('yetkili personelin rolünü değiştirir ve erişimini kaldırır', async () => {
+    await assertSucceeds(updateDoc(doc(admin(), 'users/staff1'), { role: 'admin' }));
+    await assertSucceeds(deleteDoc(doc(admin(), 'users/staff1')));
   });
 });

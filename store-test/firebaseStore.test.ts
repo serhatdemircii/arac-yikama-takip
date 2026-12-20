@@ -1,0 +1,74 @@
+// Firebase veri katmanı, gerçek kurallarla emülatöre karşı (npm run test:store)
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createFirebaseStore } from '../web/src/data/firebaseStore';
+import type { AppUser, DataStore } from '../web/src/data/store';
+import { istanbulDate } from '../shared/src/schedule';
+
+const PROJECT = 'demo-ayt';
+const config = { apiKey: 'demo-key', projectId: PROJECT, authDomain: `${PROJECT}.firebaseapp.com`, appId: 'demo' };
+let n = 0;
+const make = () => createFirebaseStore(config, { emulators: true, appName: `t${++n}` });
+
+function whenUser(s: DataStore, pred: (u: AppUser | null) => boolean): Promise<AppUser | null> {
+  return new Promise((resolve) => { const off = s.onAuth((u) => { if (pred(u)) { queueMicrotask(() => off()); resolve(u); } }); });
+}
+
+beforeEach(async () => {
+  await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+  await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' });
+});
+
+describe('Firebase veri katmanı (kartsız)', () => {
+  it('ilk kurulum: yönetici hesabı açılır; ikinci kez kurulum yapılamaz', async () => {
+    const s = make();
+    expect(await s.hasAdmin!()).toBe(false);
+    await s.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
+    expect(await whenUser(s, (u) => u?.role === 'admin')).toMatchObject({ name: 'Serhat', role: 'admin' });
+    expect(await s.hasAdmin!()).toBe(true);
+    const other = make();
+    await expect(other.createFirstAdmin!({ name: 'X', email: 'x@ornek.com', password: 'gizli123' })).rejects.toThrow(/zaten/);
+  });
+
+  it('yönetici personel hesabı açar (kendi oturumu kapanmaz); personel girer, kendi adına işaretler', async () => {
+    const boss = make();
+    await boss.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
+    await whenUser(boss, (u) => u?.role === 'admin');
+    await boss.createUser({ name: 'Ali Kaya', email: 'ali@ornek.com', password: 'ali1234', role: 'staff' });
+    expect(await whenUser(boss, (u) => !!u)).toMatchObject({ name: 'Serhat', role: 'admin' });
+    expect((await boss.listUsers()).map((u) => [u.name, u.role]).sort()).toEqual([['Ali Kaya', 'staff'], ['Serhat', 'admin']]);
+    const washers = await new Promise<{ name: string }[]>((r) => { const off = boss.watchWashers((w) => { if (w.length === 2) { queueMicrotask(() => off()); r(w); } }); });
+    expect(washers.map((w) => w.name).sort()).toEqual(['Ali Kaya', 'Serhat']);
+    await expect(boss.createUser({ name: 'Ali 2', email: 'ali@ornek.com', password: 'ali1234', role: 'staff' })).rejects.toThrow('Bu e-posta zaten kayıtlı.');
+
+    const ali = make();
+    await ali.signIn('ali@ornek.com', 'ali1234');
+    const me = (await whenUser(ali, (u) => !!u))!;
+    expect(me.role).toBe('staff');
+    const today = istanbulDate(new Date());
+    await boss.saveVehicle({ plateNorm: '34ABC123', plate: '34 ABC 123', ownerName: 'A', ownerPhone: '', note: '', washDays: [0, 1, 2, 3, 4, 5, 6], active: true, createdDate: today, deactivatedDate: null });
+    await ali.markArrived(today, '34ABC123', me.uid, { uid: me.uid, name: me.name }, { km: 100, checks: ['Dış yıkama'] });
+  });
+
+  it('yönetici rol değiştirir ve erişimi kaldırır', async () => {
+    const boss = make();
+    await boss.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
+    await whenUser(boss, (u) => u?.role === 'admin');
+    await boss.createUser({ name: 'Ali', email: 'ali@ornek.com', password: 'ali1234', role: 'staff' });
+    const ali = make();
+    await ali.signIn('ali@ornek.com', 'ali1234');
+    const me = (await whenUser(ali, (u) => !!u))!;
+    await boss.setRole(me.uid, 'admin');
+    await whenUser(ali, (u) => u?.role === 'admin');
+    await boss.removeAccess!(me.uid);
+    expect(await whenUser(ali, (u) => u === null)).toBeNull();
+  });
+
+  it('yarım kalmış kurulum aynı e-posta ve şifreyle tamamlanır', async () => {
+    const s = make();
+    await fetch(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'patron@ornek.com', password: 'gizli123' }),
+    });
+    await s.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
+    expect(await whenUser(s, (u) => u?.role === 'admin')).toMatchObject({ role: 'admin' });
+  });
+});

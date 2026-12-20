@@ -1,1 +1,1 @@
-export default ['shared', 'rules-test', 'functions', 'web'];
+export default ['shared', 'rules-test', 'functions', 'web', 'store-test'];

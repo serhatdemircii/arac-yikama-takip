@@ -13,12 +13,13 @@
     "test:functions": "firebase emulators:exec --project demo-ayt --only firestore,auth \"vitest run --project functions --no-file-parallelism\"",
     "build": "npm -w web run build && npm -w functions run build",
     "test:e2e": "npm -w functions run build && VITE_FIREBASE_API_KEY=demo-key VITE_FIREBASE_PROJECT_ID=demo-ayt VITE_FIREBASE_AUTH_DOMAIN=demo-ayt.firebaseapp.com VITE_FIREBASE_APP_ID=demo VITE_USE_EMULATORS=1 npm -w web run build && firebase emulators:exec --project demo-ayt --only firestore,auth \"node e2e/smoke.mjs\"",
-    "test:all": "npm test && npm run test:rules && npm run test:functions && npm run test:e2e",
+    "test:all": "npm test && npm run test:rules && npm run test:store && npm run test:functions && npm run test:e2e",
     "build:demo": "VITE_DEMO=1 npm -w web run build",
     "create-admin": "node scripts/create-admin.mjs",
     "deploy": "npm run build && firebase deploy",
     "build:tablet": "VITE_LOCAL=1 npm -w web run build && npm -w web exec cap sync android",
-    "build:embed": "VITE_DEMO=1 VITE_EMBED=1 npm -w web run build"
+    "build:embed": "VITE_DEMO=1 VITE_EMBED=1 npm -w web run build",
+    "test:store": "firebase emulators:exec --project demo-ayt --only firestore,auth \"vitest run --project store --no-file-parallelism\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

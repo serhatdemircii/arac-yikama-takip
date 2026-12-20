@@ -46,6 +46,12 @@ export interface DataStore {
   listHolidays(): Promise<string[]>;
 
   listUsers(): Promise<AppUser[]>;
+  /** Firebase: ilk kurulum yapılmış mı (yönetici var mı) — giriş yapmadan okunur */
+  hasAdmin?(): Promise<boolean>;
+  /** Firebase: ilk yöneticiyi oluşturur ve onunla giriş yapar (yalnız kurulumdan önce) */
+  createFirstAdmin?(input: { name: string; email: string; password: string }): Promise<void>;
+  /** Firebase: kişinin uygulamaya erişimini kaldırır (hesabı kalır, girince boş ekran görür) */
+  removeAccess?(uid: string): Promise<void>;
   createUser(input: NewUserInput): Promise<void>;
   setRole(uid: string, role: Role): Promise<void>;
 

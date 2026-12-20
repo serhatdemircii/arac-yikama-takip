@@ -1,14 +1,15 @@
-import { initializeApp, type FirebaseOptions } from 'firebase/app';
-import { connectAuthEmulator, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { deleteApp, initializeApp, type FirebaseOptions } from 'firebase/app';
 import {
-  arrayRemove, arrayUnion, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, onSnapshot, query,
-  serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type Firestore,
+  connectAuthEmulator, createUserWithEmailAndPassword, getAuth, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence,
+  onAuthStateChanged, signInWithEmailAndPassword, signOut, type Auth,
+} from 'firebase/auth';
+import {
+  arrayRemove, arrayUnion, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, initializeFirestore, onSnapshot,
+  persistentLocalCache, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type Firestore,
 } from 'firebase/firestore';
-import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { dayKeyOf, DEFAULT_CHECKLIST, DEFAULT_NOTIFY_TIME, reactivate } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit } from '@ayt/shared';
 import type { DataStore, Settings, WashDetails, WasherRef } from './store';
-import { blobToBase64 } from '../lib/image';
 import { enableFcmPush, rememberToken, savedToken } from '../lib/push';
 
 const toVisit = (d: Record<string, unknown>): Visit => ({
@@ -25,15 +26,48 @@ function chunks<T>(a: T[], n: number): T[][] {
   return out;
 }
 
-export function createFirebaseStore(config: FirebaseOptions, opts: { emulators?: boolean; vapidKey?: string } = {}): DataStore {
-  const app = initializeApp(config);
-  const auth = getAuth(app);
-  const db: Firestore = getFirestore(app);
-  const functions = getFunctions(app, 'europe-west1');
+/** Firebase hata kodunu Türkçe iletiye çevirir */
+function authMessage(e: unknown, fallback: string): string {
+  const code = (e as { code?: string }).code ?? '';
+  if (code.includes('email-already-in-use')) return 'Bu e-posta zaten kayıtlı.';
+  if (code.includes('weak-password')) return 'Şifre en az 6 karakter olmalı.';
+  if (code.includes('invalid-email')) return 'E-posta geçersiz.';
+  if (code.includes('network')) return 'İnternet bağlantısı yok.';
+  return fallback;
+}
+
+export interface FirebaseStoreOptions {
+  emulators?: boolean;
+  vapidKey?: string;
+  /** Telefon uygulaması: oturum kalıcı + çevrimdışı önbellek */
+  native?: boolean;
+  /** Aynı işlemde birden çok örnek (testler) */
+  appName?: string;
+}
+
+export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStoreOptions = {}): DataStore {
+  const app = initializeApp(config, opts.appName);
+  const auth: Auth = opts.native ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : getAuth(app);
+  const db: Firestore = opts.native ? initializeFirestore(app, { localCache: persistentLocalCache() }) : getFirestore(app);
   if (opts.emulators) {
     connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
     connectFirestoreEmulator(db, '127.0.0.1', 8080);
-    connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+  }
+
+  /** Yöneticinin oturumunu bozmadan yeni hesap açar (ikinci, bellekte bir Firebase örneği) */
+  async function createAccount(email: string, password: string): Promise<string> {
+    const tmp = initializeApp(config, `hesap-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    try {
+      const tmpAuth = initializeAuth(tmp, { persistence: inMemoryPersistence });
+      if (opts.emulators) connectAuthEmulator(tmpAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      const cred = await createUserWithEmailAndPassword(tmpAuth, email, password);
+      await signOut(tmpAuth);
+      return cred.user.uid;
+    } catch (e) {
+      throw new Error(authMessage(e, 'Kullanıcı oluşturulamadı.'));
+    } finally {
+      await deleteApp(tmp).catch(() => {});
+    }
   }
 
   async function writeVisit(date: string, plateNorm: string, uid: string, add: boolean, washer?: WasherRef, details?: WashDetails) {
@@ -137,14 +171,47 @@ export function createFirebaseStore(config: FirebaseOptions, opts: { emulators?:
       return s.docs.map((d) => ({ uid: d.id, name: d.data().name, role: d.data().role as Role }));
     },
     async createUser(input) {
-      try { await httpsCallable(functions, 'createUser')(input); }
-      catch (e) { throw new Error((e as Error).message || 'Kullanıcı oluşturulamadı.'); }
+      const name = input.name.trim();
+      if (!name) throw new Error('Ad gerekli.');
+      const uid = await createAccount(input.email.trim(), input.password);
+      const b = writeBatch(db);
+      b.set(doc(db, 'users', uid), { name, role: input.role, fcmTokens: [] });
+      b.set(doc(db, 'washers', uid), { name, active: true });
+      await b.commit();
     },
-    async setRole(uid, role) { await httpsCallable(functions, 'setRole')({ uid, role }); },
+    async setRole(uid, role) { await updateDoc(doc(db, 'users', uid), { role }); },
+    async hasAdmin() { return (await getDoc(doc(db, 'meta', 'setup'))).exists(); },
+    async createFirstAdmin({ name, email, password }) {
+      if (!name.trim()) throw new Error('Ad gerekli.');
+      if ((await getDoc(doc(db, 'meta', 'setup'))).exists()) throw new Error('Kurulum zaten yapılmış. Yöneticinin açtığı hesapla giriş yapın.');
+      let uid: string;
+      try { uid = (await createUserWithEmailAndPassword(auth, email.trim(), password)).user.uid; }
+      catch (e) {
+        // önceki denemede hesap açılıp kurulum yarım kaldıysa aynı şifreyle devam edilir
+        if (!String((e as { code?: string }).code).includes('email-already-in-use')) throw new Error(authMessage(e, 'Hesap oluşturulamadı.'));
+        try { uid = (await signInWithEmailAndPassword(auth, email.trim(), password)).user.uid; }
+        catch { throw new Error('Bu e-posta zaten kayıtlı ve şifre uyuşmuyor.'); }
+      }
+      try {
+        const b = writeBatch(db);
+        b.set(doc(db, 'users', uid), { name: name.trim(), role: 'admin', fcmTokens: [] });
+        b.set(doc(db, 'meta', 'setup'), { admin: uid, at: serverTimestamp() });
+        await b.commit();
+      } catch {
+        await signOut(auth);
+        throw new Error('Kurulum zaten yapılmış. Yöneticinin açtığı hesapla giriş yapın.');
+      }
+      await setDoc(doc(db, 'washers', uid), { name: name.trim(), active: true });
+    },
+    async removeAccess(uid) {
+      if (uid === auth.currentUser?.uid) throw new Error('Kendi erişiminizi kaldıramazsınız.');
+      await deleteDoc(doc(db, 'users', uid));
+      await updateDoc(doc(db, 'washers', uid), { active: false }).catch(() => {});
+    },
 
     async readPlate(image) {
-      const res = await httpsCallable<{ image: string }, { text: string }>(functions, 'readPlate')({ image: await blobToBase64(image) });
-      return res.data.text;
+      const { ocrInBrowser } = await import('../lib/tesseract');
+      return ocrInBrowser(image);
     },
 
     async enablePush(uid) {
