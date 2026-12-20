@@ -11,7 +11,7 @@ const num = (x: unknown, d: number) => (typeof x === 'number' && x > 0 ? x : d);
 export async function runServiceCheck(db: Firestore, messaging: Messenger, now: Date): Promise<{ notified: number }> {
   const s = (await db.doc('settings/app').get()).data();
   const cfg = { intervalKm: num(s?.serviceIntervalKm, DEFAULT_SERVICE_INTERVAL_KM), warnKm: num(s?.serviceWarnKm, DEFAULT_SERVICE_WARN_KM) };
-  const since = dayKeyOf(addDays(istanbulDate(now), -7));
+  const since = dayKeyOf(addDays(istanbulDate(now), -1));
   const [vehiclesSnap, visitsSnap, bakimSnap] = await Promise.all([
     db.collection('vehicles').get(),
     db.collection('visits').where('dayKey', '>=', since).get(),

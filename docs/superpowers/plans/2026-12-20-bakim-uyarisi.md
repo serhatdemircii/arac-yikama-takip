@@ -39,7 +39,7 @@
 ### Task 2: Sunucu kontrolü + iş
 **Files:** Create `functions/src/serviceCheck.ts`, `functions/test/serviceCheck.test.ts`; Modify `functions/src/gunSonu.ts` (main ikisini de çalıştırır, sonuçları yazar), `functions/test/helpers.ts` (clearAll'a 'bakim'), `.github/workflows/gun-sonu.yml` (cron `*/30 4-20 * * *`, açıklama).
 **Produces:** `runServiceCheck(db, messaging: Messenger, now: Date): Promise<{ notified: number }>`
-- settings/app'ten `serviceIntervalKm`/`serviceWarnKm` (yoksa varsayılan); aktif araçlar; dayKey ≥ (İstanbul bugünü − 7 gün) yıkamalar; her plaka için `bakim/{plaka}.km` = max(eski, yeni km'ler); durum hesapla; `shouldNotify` ise yöneticilere tek multicast (body = mesajlar `\n` ile; title `Bakım uyarısı`; data url `/araclar`) ve `notified: { nextKm, level }` yaz. Geçersiz jetonları siler (endOfDay ile aynı).
+- settings/app'ten `serviceIntervalKm`/`serviceWarnKm` (yoksa varsayılan); aktif araçlar; dayKey ≥ dün (Ruling: 7 gün yerine 1 gün — Spark günlük okuma kotası; iş yarım saatte bir çalıştığı için yeterli) yıkamalar; her plaka için `bakim/{plaka}.km` = max(eski, yeni km'ler); durum hesapla; `shouldNotify` ise yöneticilere tek multicast (body = mesajlar `\n` ile; title `Bakım uyarısı`; data url `/araclar`) ve `notified: { nextKm, level }` yaz. Geçersiz jetonları siler (endOfDay ile aynı).
 - [ ] Testler (RED, emulator): yaklaşınca bir kez gönderir, ikinci çalıştırmada göndermez; due'ya geçince tekrar gönderir; lastServiceKm yoksa göndermez ama km yazar; küçük km son km'yi düşürmez; pasif araç gönderilmez; personel jetonu kullanılmaz. → `npm run test:functions` FAIL
 - [ ] Uygula, GREEN, commit.
 

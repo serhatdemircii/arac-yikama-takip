@@ -25,7 +25,7 @@ Kullanıcı: "Admine gitsin yeter." Bildirim yalnız yöneticilere (uygulaması 
 - Sonraki bakım = son bakım km + (araca özel aralık ya da ortak aralık).
 - Durum: kalan = sonraki − son km; kalan ≤ 0 → "due", kalan ≤ uyarı → "soon", yoksa "ok".
 - Aynı sonraki-bakım km'si için aynı ya da daha düşük seviye tekrar bildirilmez; bakım yapılınca (sonraki km değişince) sıfırlanır.
-- Son km: `bakim/{plaka}.km` (iş tarafından son 7 günün yıkamalarından güncellenir, yalnız artarsa). Firebase'de
+- Son km: `bakim/{plaka}.km` (iş tarafından dün ve bugünün yıkamalarından güncellenir, yalnız artarsa). Firebase'de
   Araçlar'daki "Son km" de buradan gelir. `bakim` belgelerini üyeler okur, yalnız sunucu yazar.
 - Zamanlama: gün sonu işi `*/30 4-20 * * *` (İstanbul 07:00–23:30); gün sonu bildirimi saat kontrolüyle değişmez.
 

@@ -54,11 +54,11 @@ describe('runServiceCheck', () => {
     expect((await db.doc('bakim/34A11').get()).data()!.km).toBe(45000);
   });
 
-  it('pasif araç bildirilmez; eski (7 günden önce) yıkamalar okunmaz', async () => {
+  it('pasif araç bildirilmez; dünden eski yıkamalar okunmaz (Spark okuma kotası)', async () => {
     await db.doc('vehicles/34A11').update({ active: false });
     await db.doc('visits/2026-12-22_34A11').set(withKm('2026-12-22', '34A11', 49900));
     await db.doc('vehicles/34A33').set({ ...vehicle('34A33', [2]), lastServiceKm: 0 });
-    await db.doc('visits/2026-12-01_34A33').set(withKm('2026-12-01', '34A33', 9900));
+    await db.doc('visits/2026-12-20_34A33').set(withKm('2026-12-20', '34A33', 9900));
     const m = fakeMessenger();
     expect(await runServiceCheck(db, m, now)).toEqual({ notified: 0 });
   });
