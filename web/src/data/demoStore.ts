@@ -3,7 +3,7 @@ import {
 } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit, Weekday } from '@ayt/shared';
 import { normalizePhone } from '@ayt/shared';
-import type { AppUser, DataStore, Settings, Unsub } from './store';
+import type { AppUser, DataStore, Settings, Unsub, WasherRef } from './store';
 import { lastKmOf, latestKms } from './localStore';
 
 const STAFF: AppUser[] = [
@@ -122,6 +122,7 @@ export function createDemoStore(
     return () => { listeners.delete(l); };
   };
   const photos = new Map<string, string>();
+  const assignments = new Map<string, Map<string, WasherRef>>(); // demo: yalnız bellekte
   const me = () => state.users.find((u) => u.uid === state.currentUid) ?? null;
   const toVisit = (v: DemoState['visits'][number]): Visit => ({
     date: v.date, dayKey: dayKeyOf(v.date), plateNorm: v.plateNorm, markedAt: new Date(v.markedAt), markedBy: v.markedBy,
@@ -169,6 +170,12 @@ export function createDemoStore(
         ...(details ? { km: details.km, checks: [...details.checks] } : {}), ...(details?.photo ? { hasPhoto: true } : {}) });
       if (details?.photo) photos.set(`${date}_${plateNorm}`, details.photo); // fotoğraflar yalnız bellekte
       save();
+    },
+    watchAssignments: (date, cb) => watch(() => new Map(assignments.get(date) ?? []), cb),
+    async assign(date, plates, washer) {
+      const m = assignments.get(date) ?? new Map<string, WasherRef>();
+      for (const p of plates) { if (washer) m.set(p, { ...washer }); else m.delete(p); }
+      assignments.set(date, m); save();
     },
     async loadPhoto(date, plateNorm) { return photos.get(`${date}_${plateNorm}`) ?? null; },
     lastKm: (plateNorm, beforeDate) => lastKmOf(state.visits, plateNorm, beforeDate),

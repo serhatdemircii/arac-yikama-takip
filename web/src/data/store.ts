@@ -43,6 +43,10 @@ export interface DataStore {
   watchLastKms?(cb: (m: Map<string, number>) => void): Unsub;
   /** Yalnız yönetici: yıkama fotoğrafı (yoksa ya da silindiyse null). Varsa yıkamada fotoğraf zorunludur. */
   loadPhoto?(date: string, plateNorm: string): Promise<string | null>;
+  /** Günlük araç atama (plaka → personel); tek cihaz sürümünde yok */
+  watchAssignments?(date: string, cb: (m: Map<string, WasherRef>) => void): Unsub;
+  /** Yalnız yönetici: araçları o gün için personele atar (null: atamayı kaldırır) */
+  assign?(date: string, plateNorms: string[], washer: WasherRef | null): Promise<void>;
   /** Yalnız yetkili: kaydın yıkayanını düzeltir */
   setWasher(date: string, plateNorm: string, washer: WasherRef, uid: string): Promise<void>;
   watchWashers(cb: (ws: Washer[]) => void): Unsub;

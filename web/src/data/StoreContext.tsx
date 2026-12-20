@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { DayInfo, Vehicle, Visit, Washer } from '@ayt/shared';
-import type { DataStore, LocalState, Settings } from './store';
+import type { DataStore, LocalState, Settings, WasherRef } from './store';
 
 const Ctx = createContext<DataStore | null>(null);
 
@@ -28,6 +28,11 @@ export function useVehicles(): Vehicle[] | null {
 export function useVisits(date: string): Visit[] | null {
   const s = useStore();
   return useWatch<Visit[] | null>((cb) => s.watchVisits(date, cb), null, [s, date]);
+}
+/** Günlük araç atama (plaka → personel); desteklenmiyorsa boş */
+export function useAssignments(date: string): Map<string, WasherRef> {
+  const s = useStore();
+  return useWatch<Map<string, WasherRef>>((cb) => (s.watchAssignments ? s.watchAssignments(date, cb) : () => {}), new Map(), [s, date]);
 }
 export function useDay(date: string): DayInfo {
   const s = useStore();

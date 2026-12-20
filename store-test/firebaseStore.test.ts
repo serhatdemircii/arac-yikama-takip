@@ -50,6 +50,13 @@ describe('Firebase veri katmanı (kartsız)', () => {
     await boss.saveVehicle({ plateNorm: '34ABC123', plate: '34 ABC 123', ownerName: 'A', ownerPhone: '', note: '', washDays: [0, 1, 2, 3, 4, 5, 6], active: true, createdDate: today, deactivatedDate: null });
     await ali.markArrived(today, '34ABC123', me.uid, { uid: me.uid, name: me.name }, { km: 100, checks: ['Dış yıkama'] });
 
+    // günlük atama: yönetici atar, personel görür ama atayamaz
+    await boss.assign!(today, ['34ABC123'], { uid: me.uid, name: me.name });
+    const seen = await new Promise<Map<string, { uid: string }>>((r) => { const off = ali.watchAssignments!(today, (m) => { if (m.size) { queueMicrotask(() => off()); r(m); } }); });
+    expect(seen.get('34ABC123')?.uid).toBe(me.uid);
+    await expect(ali.assign!(today, ['34ABC123'], null)).rejects.toThrow();
+    await boss.assign!(today, ['34ABC123'], null);
+
     // yıkama fotoğrafı: personel yazar, yalnız yönetici açar; geri alınca (fotoğraflı ya da fotoğrafsız) silinir
     const jpg = 'data:image/jpeg;base64,' + 'A'.repeat(2000);
     await ali.unmarkArrived(today, '34ABC123', me.uid);

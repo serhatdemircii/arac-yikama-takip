@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { expectedVehicles, formatPlate, isExpected, normalizePlate, summarizeDay } from '@ayt/shared';
 import type { Vehicle } from '@ayt/shared';
 import { useAuth } from '../auth/AuthProvider';
-import { useDay, useLocal, useStore, useVehicles, useVisits, useWashers } from '../data/StoreContext';
+import { useAssignments, useDay, useLocal, useStore, useVehicles, useVisits, useWashers } from '../data/StoreContext';
+import { AssignSheet } from './AssignSheet';
 import type { WashDetails, WasherRef } from '../data/store';
 import { washerOf } from '@ayt/shared';
 import { Icon } from '../Icon';
@@ -36,6 +37,8 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const fullView = admin || store.kind === 'local';
   const [photo, setPhoto] = useState<File | null>(null);
   const [viewing, setViewing] = useState<Vehicle | null>(null);
+  const [assigning, setAssigning] = useState(false);
+  const assignments = useAssignments(date);
   const [checking, setChecking] = useState<{ vehicle: Vehicle; washer: WasherRef } | null>(null);
   const local = useLocal();
   // tablette yıkayan, seçili kişidir; diğer sürümlerde giriş yapan kişi
@@ -98,6 +101,42 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const missingList = expected.filter((v) => !arrivedSet.has(v.plateNorm));
   const arrivedList = expected.filter((v) => arrivedSet.has(v.plateNorm));
   const shown = tab === 'missing' ? missingList : arrivedList;
+  // personel: atama yapıldıysa yalnız kendine atananlar ve atanmamışlar (yıkandıkça düşer)
+  const grouped = !fullView && tab === 'missing' && assignments.size > 0 && user
+    ? { mine: missingList.filter((v) => assignments.get(v.plateNorm)?.uid === user.uid), free: missingList.filter((v) => !assignments.has(v.plateNorm)) }
+    : null;
+
+  const renderRow = (v: Vehicle) => (
+              <div className="item" key={v.plateNorm}>
+                <span className="plate">{formatPlate(v.plateNorm)}</span>
+                <div className="main">
+                  <div className="sub" style={{ marginTop: 0 }}>{v.ownerName || '—'}</div>
+                  {admin && tab === 'missing' && assignments.get(v.plateNorm) && <div className="sub washer">→ {assignments.get(v.plateNorm)!.name}</div>}
+                  {tab === 'arrived' && visitBy.get(v.plateNorm) && (() => {
+                    const vis = visitBy.get(v.plateNorm)!;
+                    const who = vis.washedByName || washers.find((w) => w.uid === washerOf(vis))?.name || '—';
+                    const at = vis.markedAt.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
+                    return admin && editable ? (
+                      <select className="inline-select" aria-label={`${v.plate} yıkayan`} value={washerOf(vis)}
+                        onChange={(e) => { const w = washers.find((x) => x.uid === e.target.value); if (w && user) store.setWasher(date, v.plateNorm, { uid: w.uid, name: w.name }, user.uid).catch(() => setMsg({ kind: 'warn', text: 'Yıkayan değiştirilemedi.' })); }}>
+                        {!washers.some((w) => w.uid === washerOf(vis)) && <option value={washerOf(vis)}>{who}</option>}
+                        {washers.map((w) => <option key={w.uid} value={w.uid}>{w.name} · {at}</option>)}
+                      </select>
+                    ) : <div className="sub washer">{who} · {at}</div>;
+                  })()}
+                </div>
+                {tab === 'missing' && fullView && v.ownerPhone && (
+                  <a className="btn small" href={`tel:${v.ownerPhone}`} aria-label={`${v.ownerName} ara`}><Icon name="phone" size={16} /></a>
+                )}
+                {editable && tab === 'missing' && <button className="btn small primary" onClick={() => mark(v)}>Yıkandı</button>}
+                {admin && tab === 'arrived' && visitBy.get(v.plateNorm)?.hasPhoto && store.loadPhoto && (
+                  <button className="btn small" onClick={() => setViewing(v)} aria-label={`${v.plate} fotoğrafı`}><Icon name="camera" size={16} /></button>
+                )}
+                {editable && tab === 'arrived' && (fullView || visitBy.get(v.plateNorm)?.markedBy === user?.uid) && (
+                  <button className="btn small" onClick={() => unmark(v)} aria-label="Geri al"><Icon name="undo" size={16} /></button>
+                )}
+              </div>
+  );
 
   return (
     <div>
@@ -143,41 +182,23 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
 
       {!day.holiday && (
         <>
+          {admin && editable && store.assign && (
+            <button className="btn block" style={{ marginBottom: 10 }} onClick={() => setAssigning(true)}>Araç ata</button>
+          )}
           <div className="seg">
             <button className={tab === 'missing' ? 'on' : ''} onClick={() => setTab('missing')}>Yıkanmayanlar ({missingList.length})</button>
             <button className={tab === 'arrived' ? 'on' : ''} onClick={() => setTab('arrived')}>Yıkananlar ({arrivedList.length})</button>
           </div>
           <div className="list">
-            {shown.sort((a, b) => a.plateNorm.localeCompare(b.plateNorm)).map((v) => (
-              <div className="item" key={v.plateNorm}>
-                <span className="plate">{formatPlate(v.plateNorm)}</span>
-                <div className="main">
-                  <div className="sub" style={{ marginTop: 0 }}>{v.ownerName || '—'}</div>
-                  {tab === 'arrived' && visitBy.get(v.plateNorm) && (() => {
-                    const vis = visitBy.get(v.plateNorm)!;
-                    const who = vis.washedByName || washers.find((w) => w.uid === washerOf(vis))?.name || '—';
-                    const at = vis.markedAt.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
-                    return admin && editable ? (
-                      <select className="inline-select" aria-label={`${v.plate} yıkayan`} value={washerOf(vis)}
-                        onChange={(e) => { const w = washers.find((x) => x.uid === e.target.value); if (w && user) store.setWasher(date, v.plateNorm, { uid: w.uid, name: w.name }, user.uid).catch(() => setMsg({ kind: 'warn', text: 'Yıkayan değiştirilemedi.' })); }}>
-                        {!washers.some((w) => w.uid === washerOf(vis)) && <option value={washerOf(vis)}>{who}</option>}
-                        {washers.map((w) => <option key={w.uid} value={w.uid}>{w.name} · {at}</option>)}
-                      </select>
-                    ) : <div className="sub washer">{who} · {at}</div>;
-                  })()}
-                </div>
-                {tab === 'missing' && fullView && v.ownerPhone && (
-                  <a className="btn small" href={`tel:${v.ownerPhone}`} aria-label={`${v.ownerName} ara`}><Icon name="phone" size={16} /></a>
-                )}
-                {editable && tab === 'missing' && <button className="btn small primary" onClick={() => mark(v)}>Yıkandı</button>}
-                {admin && tab === 'arrived' && visitBy.get(v.plateNorm)?.hasPhoto && store.loadPhoto && (
-                  <button className="btn small" onClick={() => setViewing(v)} aria-label={`${v.plate} fotoğrafı`}><Icon name="camera" size={16} /></button>
-                )}
-                {editable && tab === 'arrived' && (fullView || visitBy.get(v.plateNorm)?.markedBy === user?.uid) && (
-                  <button className="btn small" onClick={() => unmark(v)} aria-label="Geri al"><Icon name="undo" size={16} /></button>
-                )}
-              </div>
-            ))}
+            {grouped ? (
+              <>
+                <h3 className="list-h">Bana atanan araçlar ({grouped.mine.length})</h3>
+                {grouped.mine.length === 0 && <div className="empty">Size atanan araçların hepsi yıkandı 🎉</div>}
+                {grouped.mine.sort((a, b) => a.plateNorm.localeCompare(b.plateNorm)).map(renderRow)}
+                {grouped.free.length > 0 && <h3 className="list-h">Atanmamış ({grouped.free.length})</h3>}
+                {grouped.free.sort((a, b) => a.plateNorm.localeCompare(b.plateNorm)).map(renderRow)}
+              </>
+            ) : shown.sort((a, b) => a.plateNorm.localeCompare(b.plateNorm)).map(renderRow)}
             {shown.length === 0 && (
               <div className="empty">{tab === 'missing' ? (summary.expected ? 'Tüm araçlar yıkandı 🎉' : 'Bu gün yıkama günü olan araç yok.') : 'Henüz yıkanan yok.'}</div>
             )}
@@ -185,6 +206,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
         </>
       )}
       {editable && !day.holiday && <CameraButton onPhoto={setPhoto} />}
+      {assigning && <AssignSheet date={date} vehicles={missingList} onClose={() => setAssigning(false)} />}
       {viewing && <PhotoView date={date} vehicle={viewing} onClose={() => setViewing(null)} />}
       {photo && vehicles && (
         <ScanSheet photo={photo} date={date} isToday={isToday} expected={expected} vehicles={vehicles} arrived={arrivedSet}

@@ -266,3 +266,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* Yıkama fotoğrafı */
 .wash-photo-img { display: block; width: 100%; max-height: 240px; object-fit: cover; border-radius: var(--r-sm); margin-bottom: 8px; }
 .photo-view { display: block; width: 100%; border-radius: var(--r-sm); }
+
+/* Günlük araç atama */
+.list-h { margin: 0; padding: 10px 14px 6px; font-size: 14px; color: var(--muted, #667085); background: var(--bg, transparent); }
+.assign-counts { margin-top: 8px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.check-row { cursor: pointer; }
+.check-row.on { background: var(--primary-soft, #e8f0fb); }

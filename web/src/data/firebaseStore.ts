@@ -4,7 +4,7 @@ import {
   onAuthStateChanged, signInWithEmailAndPassword, signOut, type Auth,
 } from 'firebase/auth';
 import {
-  arrayRemove, arrayUnion, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, initializeFirestore, onSnapshot,
+  arrayRemove, arrayUnion, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getDoc, getDocs, getFirestore, initializeFirestore, onSnapshot,
   persistentLocalCache, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type Firestore,
 } from 'firebase/firestore';
 import { dayKeyOf, DEFAULT_CHECKLIST, DEFAULT_NOTIFY_TIME, loginEmail, normalizePhone, reactivate } from '@ayt/shared';
@@ -133,6 +133,15 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
 
     watchVehicles: (cb) => onSnapshot(collection(db, 'vehicles'), (s) => cb(s.docs.map((d) => d.data() as Vehicle))),
     // Son km'ler: zamanlanmış iş yıkamalardan bakim/{plaka} belgelerine yazar (≤ 30 dk gecikmeli)
+    watchAssignments: (date, cb) => onSnapshot(doc(db, 'atama', date), (s) => {
+      const m = new Map<string, WasherRef>();
+      for (const [p, w] of Object.entries(s.data() ?? {})) {
+        if (w && typeof w.uid === 'string') m.set(p, { uid: w.uid, name: String(w.name ?? '') });
+      }
+      cb(m);
+    }),
+    assign: (date, plates, washer) => setDoc(doc(db, 'atama', date),
+      Object.fromEntries(plates.map((p) => [p, washer ? { uid: washer.uid, name: washer.name } : deleteField()])), { merge: true }),
     async loadPhoto(date, plateNorm) {
       const s = await getDoc(doc(db, 'fotolar', `${date}_${plateNorm}`));
       return s.exists() ? (s.data().data as string) : null;
