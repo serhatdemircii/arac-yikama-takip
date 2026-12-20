@@ -51,6 +51,8 @@ export interface DataStore {
   /** Firebase: ilk kurulum yapılmış mı (yönetici var mı) — giriş yapmadan okunur */
   hasAdmin?(): Promise<boolean>;
   /** Firebase: ilk yöneticiyi oluşturur ve onunla giriş yapar (yalnız kurulumdan önce) */
+  /** Uygulama içi güncelleme bilgisi (meta/surum) */
+  appVersion?(): Promise<unknown>;
   createFirstAdmin?(input: { name: string; login: string; password: string }): Promise<void>;
   /** Firebase: kişinin uygulamaya erişimini kaldırır (hesabı kalır, girince boş ekran görür) */
   removeAccess?(uid: string): Promise<void>;

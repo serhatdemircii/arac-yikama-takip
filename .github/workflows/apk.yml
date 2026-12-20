@@ -7,7 +7,7 @@ name: APK oluştur
 on:
   workflow_dispatch:
   push:
-    paths: ['web/**', 'shared/**', 'firebase.json', 'scripts/apk-yayinla.mjs', 'scripts/android-keystore.py', '.github/workflows/apk.yml', 'package-lock.json']
+    paths: ['web/**', 'shared/**', 'firebase.json', 'scripts/surum-yayinla.mjs', 'scripts/android-keystore.py', '.github/workflows/apk.yml', 'package-lock.json']
 
 permissions:
   contents: write
@@ -96,14 +96,17 @@ jobs:
           gh release upload tablet-son YikamaTakip.apk --clobber
 
       - name: Uygulama içi güncellemeyi yayınla
-        # Telefonlardaki uygulama açılınca buraya bakar ve "Yeni sürüm var" der
+        # Telefonlardaki uygulama açılınca buna bakar ve "Yeni sürüm var" der; APK bu depodan iner
         if: steps.key.outputs.publish == 'true'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PRIVATE: ${{ github.event.repository.private }}
         run: |
           if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then echo "::warning::FIREBASE_SERVICE_ACCOUNT yok: uygulama içi güncelleme yayınlanmadı."; exit 0; fi
+          if [ "$PRIVATE" = true ]; then echo "::warning::Depo gizli: telefonlar APK'yı indiremez, uygulama içi güncelleme yayınlanmadı."; exit 0; fi
           set -o pipefail
-          node scripts/apk-yayinla.mjs YikamaTakip.apk "${{ steps.apk.outputs.code }}" "${{ steps.apk.outputs.name }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/surum-yayinla.mjs "${{ steps.apk.outputs.code }}" "${{ steps.apk.outputs.name }}" \
+            "https://github.com/${{ github.repository }}/releases/download/tablet-son/YikamaTakip.apk" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Gizli dosyaları sil
         if: always()

@@ -48,6 +48,10 @@ describe('firestore kuralları', () => {
     await assertSucceeds(getDoc(doc(yeni, 'users/yeni')));
     await assertFails(getDoc(doc(yeni, 'users/staff1')));
   });
+  it('sürüm bilgisini herkes okur (giriş ekranında güncelleme), kimse yazamaz', async () => {
+    await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'meta/surum')));
+    await assertFails(setDoc(doc(admin(), 'meta/surum'), { versionCode: 9 }));
+  });
   it('personel geçmiş ziyareti önce dayKey güncelleyip sonra silemez', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), `visits/${yesterday}_34ABC123`), { date: yesterday, dayKey: dayKeyOf(yesterday), plateNorm: '34ABC123', markedBy: 'admin1', markedAt: serverTimestamp() });

@@ -54,6 +54,11 @@ service cloud.firestore {
 
     // İlk kurulum: hiç kurulum yapılmamışken ilk giren kişi kendini yönetici yapar (users + meta/setup aynı anda)
     function setupDoc() { return /databases/$(database)/documents/meta/setup; }
+    // Uygulama içi güncelleme bilgisi: yalnız GitHub iş akışı (hizmet hesabı) yazar
+    match /meta/surum {
+      allow read: if true;
+    }
+
     match /meta/setup {
       allow read: if true;
       allow create: if signedIn() && request.resource.data.admin == request.auth.uid

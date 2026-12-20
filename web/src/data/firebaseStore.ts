@@ -194,6 +194,7 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
       await b.commit();
     },
     async setRole(uid, role) { await updateDoc(doc(db, 'users', uid), { role }); },
+    async appVersion() { return (await getDoc(doc(db, 'meta', 'surum'))).data() ?? null; },
     async hasAdmin() { return (await getDoc(doc(db, 'meta', 'setup'))).exists(); },
     async createFirstAdmin({ name, login, password }) {
       if (!name.trim()) throw new Error('Ad gerekli.');

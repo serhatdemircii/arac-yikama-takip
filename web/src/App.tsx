@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, MemoryRouter, Navigate, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { IS_EMBED } from './lib/embed';
@@ -36,7 +36,6 @@ function useNotificationClicks() {
 
 /** Telefon uygulaması: Android geri tuşu ve (yönetici için) gün sonu bildirim kaydı */
 // Uygulama içi güncelleme (yalnız Android uygulamasında)
-const deviceUpdate = () => import('./lib/appUpdate').then((m) => m.checkDeviceUpdate(import.meta.env.VITE_FIREBASE_PROJECT_ID));
 // Capacitor başka adrese gidişi telefonun tarayıcısında açar; APK oradan iner
 const openExternal = (url: string) => { window.location.href = url; };
 const onAppResume = (cb: () => void) => {
@@ -46,6 +45,16 @@ const onAppResume = (cb: () => void) => {
     .then((h) => { if (gone) h.remove(); else off = () => { h.remove(); }; }).catch(() => {});
   return () => { gone = true; off?.(); };
 };
+
+function NativeUpdate() {
+  const store = useStore();
+  const check = useCallback(async () => {
+    if (!store.appVersion) return null;
+    const { checkDeviceUpdate } = await import('./lib/appUpdate');
+    return checkDeviceUpdate(() => store.appVersion!());
+  }, [store]);
+  return <UpdateBanner check={check} open={openExternal} onResume={onAppResume} />;
+}
 
 function AppBridge() {
   const store = useStore();
@@ -185,7 +194,7 @@ export function App({ store }: { store: DataStore }) {
       <AuthProvider>
         <ConfirmProvider>
         <Router>
-          {IS_NATIVE_APP && <UpdateBanner check={deviceUpdate} open={openExternal} onResume={onAppResume} />}
+          {IS_NATIVE_APP && <NativeUpdate />}
           <Routes>
             <Route path="/giris" element={<Login />} />
             <Route element={<RequireRole><LocalGate><Layout /></LocalGate></RequireRole>}>

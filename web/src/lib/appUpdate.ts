@@ -1,5 +1,5 @@
-// Uygulama içi güncelleme: açılışta Firebase Hosting'deki surum.json'a bakılır;
-// daha yeni sürüm varsa ekranda "Güncelle" düğmesi çıkar (APK telefonun tarayıcısıyla iner).
+// Uygulama içi güncelleme: açılışta Firestore'daki meta/surum belgesine bakılır;
+// daha yeni sürüm varsa ekranda "Güncelle" düğmesi çıkar (APK GitHub'dan telefonun tarayıcısıyla iner).
 export interface UpdateInfo { name: string; url: string }
 
 export async function checkUpdate({ installedCode, fetchInfo }: { installedCode: number; fetchInfo: () => Promise<unknown> }): Promise<UpdateInfo | null> {
@@ -14,12 +14,9 @@ export async function checkUpdate({ installedCode, fetchInfo }: { installedCode:
 }
 
 /** Telefonda kurulu sürümle sunucudakini karşılaştırır (yalnız Android uygulamasında) */
-export async function checkDeviceUpdate(projectId: string): Promise<UpdateInfo | null> {
+export async function checkDeviceUpdate(fetchInfo: () => Promise<unknown>): Promise<UpdateInfo | null> {
   const { App } = await import('@capacitor/app');
   const installedCode = Number((await App.getInfo()).build);
   if (!Number.isFinite(installedCode)) return null;
-  return checkUpdate({
-    installedCode,
-    fetchInfo: async () => (await fetch(`https://${projectId}.web.app/apk/surum.json`, { cache: 'no-store' })).json(),
-  });
+  return checkUpdate({ installedCode, fetchInfo });
 }

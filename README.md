@@ -31,7 +31,7 @@ Her çalışan uygulamayı kendi Android telefonuna kurar ve **telefon numarası
 1. GitHub'da depo → **Settings → Secrets and variables → Actions → New repository secret**: adı `ANDROID_SIGNING_SEED`, değeri sizin belirleyeceğiniz en az 12 karakterlik bir parola. **Bu parolayı hiç değiştirmeyin**: uygulamanın imzası bundan üretilir; değişirse yeni sürüm eskisinin üzerine kurulamaz.
 2. **Actions → APK oluştur → Run workflow** (kod her güncellendiğinde kendiliğinden de çalışır).
 3. Depo ana sayfasında **Releases → Yıkama Takip uygulaması (APK)** → `YikamaTakip.apk` dosyasını telefonda indirin, açın; Android "bilinmeyen kaynaklardan yükleme" izni isterse verin. Kamera ve bildirim izinlerine **İzin ver** deyin.
-4. Güncelleme: aynı şekilde yeni APK'yı indirip kurun.
+4. Güncelleme: depo herkese açıksa uygulama açılınca üstte **Yeni sürüm var — Güncelle** çıkar; dokununca yeni APK iner, **Yükle** denir. (Depo gizliyse yeni APK'yı elle indirip kurun.)
 
 Geliştirme: `npm run build:app` (Node 24 gerekir) telefon uygulamasını derleyip `web/android` projesine kopyalar. Eski tek cihazlık internetsiz sürüm `npm run build:tablet` ile hâlâ derlenebilir (PIN'li yönetici, veriler cihazda).
 
