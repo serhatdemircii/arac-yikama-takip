@@ -118,7 +118,7 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
           </>
         )}
 
-        {state.kind !== 'reading' && (washers.length > 1 || (local && !washer)) && (
+        {state.kind !== 'reading' && (local || user?.role === 'admin') && (washers.length > 1 || (local && !washer)) && (
           <label className="scan-type">Yıkayan
             <select value={washer?.uid ?? ''} onChange={(e) => setWasherUid(e.target.value)}>
               {!washer && <option value="">Seçin…</option>}

@@ -31,6 +31,8 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const washers = useWashers();
   const visitBy = useMemo(() => new Map((visits ?? []).map((v) => [v.plateNorm, v])), [visits]);
   const admin = user?.role === 'admin';
+  // tablet ortak cihazdır: kilitliyken de tam liste; telefonda yıkayıcı yalnız işini görür
+  const fullView = admin || store.kind === 'local';
   const [photo, setPhoto] = useState<File | null>(null);
   const [checking, setChecking] = useState<{ vehicle: Vehicle; washer: WasherRef } | null>(null);
   const local = useLocal();
@@ -162,11 +164,11 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
                     ) : <div className="sub washer">{who} · {at}</div>;
                   })()}
                 </div>
-                {tab === 'missing' && v.ownerPhone && (
+                {tab === 'missing' && fullView && v.ownerPhone && (
                   <a className="btn small" href={`tel:${v.ownerPhone}`} aria-label={`${v.ownerName} ara`}><Icon name="phone" size={16} /></a>
                 )}
                 {editable && tab === 'missing' && <button className="btn small primary" onClick={() => mark(v)}>Yıkandı</button>}
-                {editable && tab === 'arrived' && (
+                {editable && tab === 'arrived' && (fullView || visitBy.get(v.plateNorm)?.markedBy === user?.uid) && (
                   <button className="btn small" onClick={() => unmark(v)} aria-label="Geri al"><Icon name="undo" size={16} /></button>
                 )}
               </div>

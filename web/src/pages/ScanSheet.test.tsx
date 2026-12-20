@@ -9,8 +9,8 @@ function firstValue<T>(watch: (cb: (v: T) => void) => () => void): T {
   let got!: T; watch((v) => { got = v; })(); return got;
 }
 
-async function setup(read: (vs: Vehicle[]) => string | Error) {
-  const store = await renderWithStore(<Today />);
+async function setup(read: (vs: Vehicle[]) => string | Error, as: 'yetkili' | 'personel' = 'personel') {
+  const store = await renderWithStore(<Today />, as);
   const vs = firstValue<Vehicle[]>((cb) => store.watchVehicles(cb));
   store.readPlate = async () => { const r = read(vs); if (r instanceof Error) throw r; return r; };
   const user = userEvent.setup();
@@ -81,16 +81,27 @@ describe('Okuma takılırsa', () => {
 });
 
 describe('Yıkayan personel', () => {
-  it('varsayılan yıkayan giriş yapan kişidir; değiştirilirse kayıt o kişiye yazılır', async () => {
+  it('personel yıkayan seçmez: kayıt kendi adına yazılır', async () => {
     const { store, vs, user } = await setup((vs) => vs[90].plate);
+    const go = await screen.findByRole('button', { name: 'Kontrole geç' });
+    expect(screen.queryByLabelText('Yıkayan')).toBeNull();
+    await user.click(go);
+    await completeWashCheck(user);
+    await screen.findByText('71 / 100 yıkandı');
+    const visits = firstValue<import('@ayt/shared').Visit[]>((cb) => store.watchVisits('2026-12-22', cb));
+    expect(visits.find((v) => v.plateNorm === vs[90].plateNorm)).toMatchObject({ washedByName: 'Demo Personel', markedBy: 'demo-staff' });
+  });
+
+  it('yetkili için varsayılan yıkayan kendisidir; değiştirilirse kayıt o kişiye yazılır', async () => {
+    const { store, vs, user } = await setup((vs) => vs[90].plate, 'yetkili');
     const select = await screen.findByLabelText('Yıkayan');
-    expect((select as HTMLSelectElement).selectedOptions[0].textContent).toBe('Demo Personel');
+    expect((select as HTMLSelectElement).selectedOptions[0].textContent).toBe('Demo Yetkili');
     await user.selectOptions(select, 'Mehmet Usta');
     await user.click(screen.getByRole('button', { name: 'Kontrole geç' }));
     await completeWashCheck(user);
     await screen.findByText('71 / 100 yıkandı');
     const visits = firstValue<import('@ayt/shared').Visit[]>((cb) => store.watchVisits('2026-12-22', cb));
-    expect(visits.find((v) => v.plateNorm === vs[90].plateNorm)).toMatchObject({ washedByName: 'Mehmet Usta', markedBy: 'demo-staff' });
+    expect(visits.find((v) => v.plateNorm === vs[90].plateNorm)).toMatchObject({ washedByName: 'Mehmet Usta', markedBy: 'demo-admin' });
   });
 
   it('yıkananlar listesinde yıkayanın adı görünür', async () => {

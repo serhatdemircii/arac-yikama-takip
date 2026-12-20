@@ -63,6 +63,12 @@ export function Settings() {
     if (text) setNotice(text);
   }
 
+  async function removeAccess(u: AppUser) {
+    if (!(await ask(`${u.name} artık uygulamaya giremesin mi? Geçmiş kayıtları raporlarda kalır.`))) return;
+    try { await store.removeAccess!(u.uid); setUsers(await store.listUsers()); setToast(`${u.name} için erişim kaldırıldı.`); }
+    catch (e) { setToast((e as Error).message); }
+  }
+
   async function changeRole(u: AppUser, role: Role) {
     await store.setRole(u.uid, role);
     setUsers(await store.listUsers());
@@ -130,6 +136,9 @@ export function Settings() {
                 <option value="staff">{ROLE_LABEL.staff}</option>
                 <option value="admin">{ROLE_LABEL.admin}</option>
               </select>
+              {store.removeAccess && u.uid !== user?.uid && (
+                <button className="btn small danger" onClick={() => removeAccess(u)}>Erişimi kaldır</button>
+              )}
             </div>
           ))}
         </div>

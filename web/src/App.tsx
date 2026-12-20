@@ -74,7 +74,7 @@ function Layout() {
       <main className="content"><Outlet /></main>
       <nav className="tabs">
         <NavLink to="/" end><Icon name="check" /><span>Bugün</span></NavLink>
-        <NavLink to="/araclar"><Icon name="car" /><span>Araçlar</span></NavLink>
+        {(admin || store.kind === 'local') && <NavLink to="/araclar"><Icon name="car" /><span>Araçlar</span></NavLink>}
         {admin && <NavLink to="/raporlar"><Icon name="chart" /><span>Raporlar</span></NavLink>}
         {admin && <NavLink to="/ayarlar"><Icon name="gear" /><span>Ayarlar</span></NavLink>}
       </nav>
@@ -122,6 +122,17 @@ function DataProblem() {
   return <p className="notice danger-notice" role="alert">{local.problem}</p>;
 }
 
+/**
+ * Yalnız yöneticinin sayfası; yıkayıcı açmaya çalışırsa Bugün'e döner.
+ * Tablette (ortak cihaz) araç listesi ve gün detayı kilitliyken de görülebilir.
+ */
+function AdminOnly({ children, allowTablet }: { children: ReactNode; allowTablet?: boolean }) {
+  const { user } = useAuth();
+  const store = useStore();
+  if (user?.role === 'admin' || (allowTablet && store.kind === 'local')) return <>{children}</>;
+  return <Navigate to="/" replace />;
+}
+
 function Router({ children }: { children: ReactNode }) {
   if (IS_EMBED) return <MemoryRouter>{children}</MemoryRouter>;
   return <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>{children}</BrowserRouter>;
@@ -137,10 +148,10 @@ export function App({ store }: { store: DataStore }) {
             <Route path="/giris" element={<Login />} />
             <Route element={<RequireRole><LocalGate><Layout /></LocalGate></RequireRole>}>
               <Route index element={<Today />} />
-              <Route path="araclar" element={<Vehicles />} />
-              <Route path="gun/:date" element={<DayDetail />} />
-              <Route path="raporlar" element={<RequireRole role="admin"><Reports /></RequireRole>} />
-              <Route path="ayarlar" element={<RequireRole role="admin"><Settings /></RequireRole>} />
+              <Route path="araclar" element={<AdminOnly allowTablet><Vehicles /></AdminOnly>} />
+              <Route path="gun/:date" element={<AdminOnly allowTablet><DayDetail /></AdminOnly>} />
+              <Route path="raporlar" element={<AdminOnly><Reports /></AdminOnly>} />
+              <Route path="ayarlar" element={<AdminOnly><Settings /></AdminOnly>} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
