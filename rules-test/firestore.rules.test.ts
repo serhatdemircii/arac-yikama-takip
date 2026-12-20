@@ -81,6 +81,13 @@ describe('firestore kuralları', () => {
     await assertSucceeds(deleteDoc(doc(admin(), `fotolar/${yesterday}_34ABC123`)));
     await assertSucceeds(deleteDoc(doc(staff(), `fotolar/${today}_34ABC999`)));
   });
+  it('günlük atamayı yalnız yönetici yazar, üyeler okur', async () => {
+    const a = { '34ABC123': { uid: 'staff1', name: 'Personel' } };
+    await assertFails(setDoc(doc(staff(), `atama/${today}`), a));
+    await assertSucceeds(setDoc(doc(admin(), `atama/${today}`), a));
+    await assertSucceeds(getDoc(doc(staff(), `atama/${today}`)));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), `atama/${today}`)));
+  });
   it('bakım takibini üyeler okur, girişsiz okunmaz, yönetici dahil kimse yazamaz', async () => {
     await assertSucceeds(getDoc(doc(staff(), 'bakim/34ABC123')));
     await assertSucceeds(getDoc(doc(admin(), 'bakim/34ABC123')));

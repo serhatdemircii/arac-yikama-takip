@@ -75,6 +75,12 @@ service cloud.firestore {
         || (resource.data.by == request.auth.uid && resource.data.dayKey == todayKey())));
     }
 
+    // Günlük araç atama (yönetici her gün karar verir): plaka → { uid, name }
+    match /atama/{date} {
+      allow read: if member();
+      allow write: if isAdmin();
+    }
+
     // Bakım takibi (son km, gönderilen uyarı): yalnız GitHub iş akışı (hizmet hesabı) yazar
     match /bakim/{plate} {
       allow read: if member();
