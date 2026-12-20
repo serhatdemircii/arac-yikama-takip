@@ -2,6 +2,7 @@ import {
   addDays, dayKeyOf, DEFAULT_CHECKLIST, formatPlate, istanbulDate, notificationBody, NOTIFY_TITLE, reactivate, summarizeDay, weekdayOf,
 } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit, Weekday } from '@ayt/shared';
+import { normalizePhone } from '@ayt/shared';
 import type { AppUser, DataStore, Settings, Unsub } from './store';
 import { lastKmOf, latestKms } from './localStore';
 
@@ -187,9 +188,12 @@ export function createDemoStore(
     async listHolidays() { return [...state.holidays].sort(); },
 
     async listUsers() { return [...state.users]; },
-    async createUser({ email, name, role }) {
-      if (state.users.some((u) => u.email === email)) throw new Error('Bu e-posta zaten kayıtlı.');
-      state.users.push({ uid: `demo-${Date.now()}`, name, role, email }); save();
+    async createUser({ login, name, role }) {
+      const phone = normalizePhone(login);
+      if (!login.includes('@') && !phone) throw new Error('Telefon numarası geçersiz.');
+      const email = phone ? undefined : login.trim().toLowerCase();
+      if (state.users.some((u) => (phone ? u.phone === phone : u.email === email))) throw new Error(phone ? 'Bu numara zaten kayıtlı.' : 'Bu e-posta zaten kayıtlı.');
+      state.users.push({ uid: `demo-${Date.now()}`, name, role, ...(phone ? { phone } : { email }) }); save();
     },
     async setRole(uid, role: Role) {
       state.users = state.users.map((u) => u.uid === uid ? { ...u, role } : u); save();

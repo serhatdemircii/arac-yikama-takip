@@ -7,7 +7,7 @@ import {
   arrayRemove, arrayUnion, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, initializeFirestore, onSnapshot,
   persistentLocalCache, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type Firestore,
 } from 'firebase/firestore';
-import { dayKeyOf, DEFAULT_CHECKLIST, DEFAULT_NOTIFY_TIME, reactivate } from '@ayt/shared';
+import { dayKeyOf, DEFAULT_CHECKLIST, DEFAULT_NOTIFY_TIME, loginEmail, normalizePhone, reactivate } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit } from '@ayt/shared';
 import type { DataStore, Settings, WashDetails, WasherRef } from './store';
 import { enableFcmPush, rememberToken, savedToken } from '../lib/push';
@@ -27,13 +27,21 @@ function chunks<T>(a: T[], n: number): T[][] {
 }
 
 /** Firebase hata kodunu Türkçe iletiye çevirir */
-function authMessage(e: unknown, fallback: string): string {
+function authMessage(e: unknown, fallback: string, phone = false): string {
   const code = (e as { code?: string }).code ?? '';
-  if (code.includes('email-already-in-use')) return 'Bu e-posta zaten kayıtlı.';
+  if (code.includes('email-already-in-use')) return phone ? 'Bu numara zaten kayıtlı.' : 'Bu e-posta zaten kayıtlı.';
   if (code.includes('weak-password')) return 'Şifre en az 6 karakter olmalı.';
   if (code.includes('invalid-email')) return 'E-posta geçersiz.';
   if (code.includes('network')) return 'İnternet bağlantısı yok.';
   return fallback;
+}
+
+/** Girişte yazılanı (cep numarası ya da e-posta) Firebase kimliğine çevirir */
+function resolveLogin(login: string): { email: string; phone?: string } {
+  const email = loginEmail(login);
+  if (!email) throw new Error(login.includes('@') ? 'E-posta geçersiz.' : 'Telefon numarası geçersiz.');
+  const phone = login.includes('@') ? undefined : normalizePhone(login)!;
+  return phone ? { email, phone } : { email };
 }
 
 export interface FirebaseStoreOptions {
@@ -55,7 +63,7 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
   }
 
   /** Yöneticinin oturumunu bozmadan yeni hesap açar (ikinci, bellekte bir Firebase örneği) */
-  async function createAccount(email: string, password: string): Promise<string> {
+  async function createAccount(email: string, password: string, phone: boolean): Promise<string> {
     const tmp = initializeApp(config, `hesap-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     try {
       const tmpAuth = initializeAuth(tmp, { persistence: inMemoryPersistence });
@@ -64,7 +72,7 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
       await signOut(tmpAuth);
       return cred.user.uid;
     } catch (e) {
-      throw new Error(authMessage(e, 'Kullanıcı oluşturulamadı.'));
+      throw new Error(authMessage(e, 'Kullanıcı oluşturulamadı.', phone));
     } finally {
       await deleteApp(tmp).catch(() => {});
     }
@@ -96,14 +104,16 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
         unsubUser = onSnapshot(doc(db, 'users', u.uid), { includeMetadataChanges: true }, (s) => {
           if (s.metadata.hasPendingWrites) return;
           const d = s.data();
-          cb(d ? { uid: u.uid, name: d.name, role: d.role, email: u.email ?? undefined } : null);
+          cb(d ? { uid: u.uid, name: d.name, role: d.role, email: u.email ?? undefined, ...(d.phone ? { phone: d.phone } : {}) } : null);
         }, () => cb(null));
       });
       return () => { unsubUser?.(); unsubAuth(); };
     },
-    async signIn(email, password) {
-      try { await signInWithEmailAndPassword(auth, email, password); }
-      catch { throw new Error('E-posta veya şifre hatalı.'); }
+    async signIn(login, password) {
+      const id = loginEmail(login);
+      if (!id) throw new Error('Telefon numarası geçersiz.');
+      try { await signInWithEmailAndPassword(auth, id, password); }
+      catch { throw new Error(login.includes('@') ? 'E-posta veya şifre hatalı.' : 'Telefon numarası veya şifre hatalı.'); }
     },
     async signOut() {
       // bu cihazın jetonu çıkış yapan kullanıcıdan kaldırılır; sonra giren kişi onun bildirimlerini almaz
@@ -171,33 +181,35 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
 
     async listUsers() {
       const s = await getDocs(collection(db, 'users'));
-      return s.docs.map((d) => ({ uid: d.id, name: d.data().name, role: d.data().role as Role }));
+      return s.docs.map((d) => ({ uid: d.id, name: d.data().name, role: d.data().role as Role, ...(d.data().phone ? { phone: d.data().phone as string } : {}) }));
     },
     async createUser(input) {
       const name = input.name.trim();
       if (!name) throw new Error('Ad gerekli.');
-      const uid = await createAccount(input.email.trim(), input.password);
+      const { email, phone } = resolveLogin(input.login);
+      const uid = await createAccount(email, input.password, !!phone);
       const b = writeBatch(db);
-      b.set(doc(db, 'users', uid), { name, role: input.role, fcmTokens: [] });
+      b.set(doc(db, 'users', uid), { name, role: input.role, fcmTokens: [], ...(phone ? { phone } : {}) });
       b.set(doc(db, 'washers', uid), { name, active: true });
       await b.commit();
     },
     async setRole(uid, role) { await updateDoc(doc(db, 'users', uid), { role }); },
     async hasAdmin() { return (await getDoc(doc(db, 'meta', 'setup'))).exists(); },
-    async createFirstAdmin({ name, email, password }) {
+    async createFirstAdmin({ name, login, password }) {
       if (!name.trim()) throw new Error('Ad gerekli.');
       if ((await getDoc(doc(db, 'meta', 'setup'))).exists()) throw new Error('Kurulum zaten yapılmış. Yöneticinin açtığı hesapla giriş yapın.');
       let uid: string;
-      try { uid = (await createUserWithEmailAndPassword(auth, email.trim(), password)).user.uid; }
+      const { email, phone } = resolveLogin(login);
+      try { uid = (await createUserWithEmailAndPassword(auth, email, password)).user.uid; }
       catch (e) {
         // önceki denemede hesap açılıp kurulum yarım kaldıysa aynı şifreyle devam edilir
-        if (!String((e as { code?: string }).code).includes('email-already-in-use')) throw new Error(authMessage(e, 'Hesap oluşturulamadı.'));
-        try { uid = (await signInWithEmailAndPassword(auth, email.trim(), password)).user.uid; }
-        catch { throw new Error('Bu e-posta zaten kayıtlı ve şifre uyuşmuyor.'); }
+        if (!String((e as { code?: string }).code).includes('email-already-in-use')) throw new Error(authMessage(e, 'Hesap oluşturulamadı.', !!phone));
+        try { uid = (await signInWithEmailAndPassword(auth, email, password)).user.uid; }
+        catch { throw new Error(phone ? 'Bu numara zaten kayıtlı ve şifre uyuşmuyor.' : 'Bu e-posta zaten kayıtlı ve şifre uyuşmuyor.'); }
       }
       try {
         const b = writeBatch(db);
-        b.set(doc(db, 'users', uid), { name: name.trim(), role: 'admin', fcmTokens: [] });
+        b.set(doc(db, 'users', uid), { name: name.trim(), role: 'admin', fcmTokens: [], ...(phone ? { phone } : {}) });
         b.set(doc(db, 'meta', 'setup'), { admin: uid, at: serverTimestamp() });
         await b.commit();
       } catch {

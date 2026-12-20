@@ -2,11 +2,12 @@ import type { DayInfo, Role, Vehicle, Visit, Washer } from '@ayt/shared';
 
 export type Unsub = () => void;
 export interface WasherRef { uid: string; name: string }
-export interface AppUser { uid: string; name: string; role: Role; email?: string }
+export interface AppUser { uid: string; name: string; role: Role; email?: string; phone?: string }
 export interface Settings { notifyTime: string; checklist: string[] }
 /** Yıkama tamamlanırken girilenler */
 export interface WashDetails { km: number; checks: string[] }
-export interface NewUserInput { email: string; password: string; name: string; role: Role }
+/** login: cep telefonu numarası ya da e-posta */
+export interface NewUserInput { login: string; password: string; name: string; role: Role }
 export type PushSupport = 'ok' | 'needs_install' | 'unsupported' | 'denied';
 
 export interface LocalState { currentWasher: string | null; lastBackupAt: string | null; problem: string | null }
@@ -17,7 +18,8 @@ export interface DataStore {
   now(): Date;
 
   onAuth(cb: (u: AppUser | null) => void): Unsub;
-  signIn(email: string, password: string): Promise<void>;
+  /** login: cep telefonu numarası ya da e-posta */
+  signIn(login: string, password: string): Promise<void>;
   signOut(): Promise<void>;
 
   watchVehicles(cb: (vs: Vehicle[]) => void): Unsub;
@@ -49,7 +51,7 @@ export interface DataStore {
   /** Firebase: ilk kurulum yapılmış mı (yönetici var mı) — giriş yapmadan okunur */
   hasAdmin?(): Promise<boolean>;
   /** Firebase: ilk yöneticiyi oluşturur ve onunla giriş yapar (yalnız kurulumdan önce) */
-  createFirstAdmin?(input: { name: string; email: string; password: string }): Promise<void>;
+  createFirstAdmin?(input: { name: string; login: string; password: string }): Promise<void>;
   /** Firebase: kişinin uygulamaya erişimini kaldırır (hesabı kalır, girince boş ekran görür) */
   removeAccess?(uid: string): Promise<void>;
   createUser(input: NewUserInput): Promise<void>;

@@ -85,7 +85,7 @@ describe('İlk kurulum', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'İlk kurulum: yönetici hesabı oluştur' }));
     await user.type(screen.getByLabelText('Adınız'), 'Serhat');
-    await user.type(screen.getByLabelText('E-posta'), 'patron@ornek.com');
+    await user.type(screen.getByLabelText('Telefon numarası'), '0532 000 00 01');
     await user.type(screen.getByLabelText('Şifre'), 'gizli123');
     await user.type(screen.getByLabelText('Şifre tekrar'), 'gizli124');
     await user.click(screen.getByRole('button', { name: 'Kurulumu tamamla' }));
@@ -93,8 +93,25 @@ describe('İlk kurulum', () => {
     await user.clear(screen.getByLabelText('Şifre tekrar'));
     await user.type(screen.getByLabelText('Şifre tekrar'), 'gizli123');
     await user.click(screen.getByRole('button', { name: 'Kurulumu tamamla' }));
-    expect(createFirstAdmin).toHaveBeenCalledWith({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
+    expect(createFirstAdmin).toHaveBeenCalledWith({ name: 'Serhat', login: '0532 000 00 01', password: 'gizli123' });
     expect(await screen.findByRole('heading', { name: 'Bugün' })).toBeInTheDocument();
+  });
+
+  it('giriş telefon numarası ve şifreyle yapılır; hata iletisi gösterilir', async () => {
+    localStorage.clear();
+    const store = createDemoStore(() => TEST_NOW);
+    (store as { kind: string }).kind = 'firebase';
+    store.hasAdmin = async () => true;
+    const signIn = vi.fn(async () => { throw new Error('Telefon numarası veya şifre hatalı.'); });
+    store.signIn = signIn;
+    window.history.pushState({}, '', '/giris');
+    render(<App store={store} />);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Telefon numarası'), '0533 111 22 33');
+    await user.type(screen.getByLabelText('Şifre'), 'ali1234');
+    await user.click(screen.getByRole('button', { name: 'Giriş yap' }));
+    expect(signIn).toHaveBeenCalledWith('0533 111 22 33', 'ali1234');
+    expect(await screen.findByText('Telefon numarası veya şifre hatalı.')).toBeInTheDocument();
   });
 
   it('kurulum yapılmışsa bu seçenek görünmez', async () => {

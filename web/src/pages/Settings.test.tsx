@@ -51,10 +51,22 @@ describe('Ayarlar', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Kullanıcı ekle' }));
     await user.type(screen.getByLabelText('Ad soyad'), 'Yeni Personel');
-    await user.type(screen.getByLabelText('E-posta'), 'yeni@ornek.com');
+    await user.type(screen.getByLabelText('Telefon numarası'), '0533 111 22 33');
     await user.type(screen.getByLabelText('Geçici şifre'), 'gizli123');
     await user.click(screen.getByRole('button', { name: 'Oluştur' }));
-    expect((await store.listUsers()).some((u) => u.name === 'Yeni Personel' && u.role === 'staff')).toBe(true);
+    expect((await store.listUsers()).some((u) => u.name === 'Yeni Personel' && u.role === 'staff' && u.phone === '05331112233')).toBe(true);
+    expect(await screen.findByText('0533 111 22 33')).toBeInTheDocument();
+  });
+
+  it('geçersiz telefon numarasıyla kullanıcı açılmaz', async () => {
+    await renderWithStore(<Settings />, 'yetkili');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Kullanıcı ekle' }));
+    await user.type(screen.getByLabelText('Ad soyad'), 'X');
+    await user.type(screen.getByLabelText('Telefon numarası'), '0212 111 22 33');
+    await user.type(screen.getByLabelText('Geçici şifre'), 'gizli123');
+    await user.click(screen.getByRole('button', { name: 'Oluştur' }));
+    expect(await screen.findByText('Telefon numarası geçersiz.')).toBeInTheDocument();
   });
 
   it('demoda gün sonu bildirimini hemen gösterir', async () => {

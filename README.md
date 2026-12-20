@@ -12,11 +12,12 @@ Araçlarınızı plakasıyla kaydedin, yıkama günü yıkanan araçları işare
 
 ## Telefon uygulaması (Android, 1 yönetici + personel)
 
-Her çalışan uygulamayı kendi Android telefonuna kurar ve kendi e-posta/şifresiyle girer; veriler Firebase'de (kartsız, ücretsiz plan) ortak tutulur.
+Her çalışan uygulamayı kendi Android telefonuna kurar ve **telefon numarası + şifresiyle** girer (SMS yok, ücretsiz); veriler Firebase'de (kartsız, ücretsiz plan) ortak tutulur.
 
 - **Yönetici** her şeyi görür: Bugün (yıkanan/yıkanmayan, telefonla arama), geçmiş günler, Araçlar, Raporlar, Ayarlar; personel hesaplarını açar ve kapatır; gün sonu bildirimini alır.
 - **Personel** yalnız **Bugün**'ü görür: plakayı çeker ya da yazar, kontrol maddelerini işaretler, km'yi girer → **Yıkamayı tamamla**. Yalnız kendi bugünkü işaretini geri alabilir; araç sahibi telefonlarını görmez.
-- **İlk kurulum**: uygulama ilk açılışta **İlk kurulum: yönetici hesabı oluştur** düğmesini gösterir; yönetici hesabı açılınca bu düğme bir daha çıkmaz. Personeli **Ayarlar → Kullanıcı ekle** ile açarsınız (geçici şifreyi kişiye siz verirsiniz).
+- **İlk kurulum**: uygulama ilk açılışta **İlk kurulum: yönetici hesabı oluştur** düğmesini gösterir; yönetici hesabı açılınca bu düğme bir daha çıkmaz. Personeli **Ayarlar → Kullanıcı ekle** ile ad, telefon numarası ve geçici şifreyle açarsınız (şifreyi kişiye siz verirsiniz).
+- **Şifre unutulursa**: GitHub → **Actions → Şifre sıfırla → Run workflow** → kişinin telefon numarasını yazın. Yeni 6 haneli şifre, çalışmanın özet sayfasında görünür.
 - **Gün sonu bildirimi**: GitHub, İstanbul saatiyle 15:00–23:30 arası yarım saatte bir **Gün sonu bildirimi** iş akışını çalıştırır; Ayarlar'daki saat geçmişse yöneticinin telefonuna bir kez bildirim gider. GitHub zamanlanmış işleri birkaç dakika geç başlatabilir; depoda 60 gün hiç değişiklik olmazsa durdurur (Actions sekmesinden yeniden açılır).
 
 **Kurulum (bir kez)**

@@ -1,0 +1,38 @@
+# Personel şifresini unutursa: Actions → "Şifre sıfırla" → Run workflow → telefon numarasını yazın.
+# Yeni 6 haneli geçici şifre, çalışmanın özet (Summary) sayfasında görünür; kişiye siz iletirsiniz.
+name: Şifre sıfırla
+
+on:
+  workflow_dispatch:
+    inputs:
+      telefon:
+        description: "Şifresi sıfırlanacak kişinin telefon numarası (ör. 0533 111 22 33)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  sifirla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Yeni geçici şifre
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TELEFON: ${{ inputs.telefon }}
+        run: |
+          D="$RUNNER_TEMP/s"; mkdir -p "$D"
+          npm install --prefix "$D" --no-save --no-audit --no-fund firebase-admin@13.10.0 esbuild@0.24.2 >/dev/null
+          "$D/node_modules/.bin/esbuild" functions/src/sifreSifirlaCli.ts --bundle --platform=node --target=node20 --format=esm --external:firebase-admin --outfile="$D/sifre.mjs" --log-level=warning
+          P=$(node "$D/sifre.mjs" "$TELEFON")
+          echo "::add-mask::$P"
+          {
+            echo "### $TELEFON için yeni geçici şifre: \`$P\`"
+            echo "Kişi bu şifreyle giriş yapabilir. Bu sayfayı kimseyle paylaşmayın."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Şifre sıfırlandı; yeni şifre özet sayfasında."

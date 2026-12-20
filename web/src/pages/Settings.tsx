@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Role } from '@ayt/shared';
+import { formatPhone } from '@ayt/shared';
 import { useAuth } from '../auth/AuthProvider';
 import { useSettings, useStore } from '../data/StoreContext';
 import type { AppUser } from '../data/store';
@@ -137,7 +138,7 @@ export function Settings() {
         <div className="list" style={{ marginTop: 10, boxShadow: 'none', border: '1px solid var(--line)' }}>
           {users.map((u) => (
             <div className="item" key={u.uid}>
-              <div className="main">{u.name}{u.email ? <div className="sub">{u.email}</div> : null}</div>
+              <div className="main">{u.name}{u.phone ? <div className="sub">{formatPhone(u.phone)}</div> : u.email ? <div className="sub">{u.email}</div> : null}</div>
               <select style={{ width: 'auto', marginTop: 0 }} value={u.role} disabled={u.uid === user?.uid}
                 aria-label={`${u.name} rolü`} onChange={(e) => changeRole(u, e.target.value as Role)}>
                 <option value="staff">{ROLE_LABEL.staff}</option>
@@ -175,7 +176,7 @@ export function Settings() {
 function AddUser({ onClose, onDone }: { onClose: () => void; onDone: () => Promise<void> }) {
   const store = useStore();
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<Role>('staff');
   const [error, setError] = useState('');
@@ -185,7 +186,7 @@ function AddUser({ onClose, onDone }: { onClose: () => void; onDone: () => Promi
     e.preventDefault();
     if (password.length < 6) return setError('Şifre en az 6 karakter olmalı.');
     setBusy(true);
-    try { await store.createUser({ name: name.trim(), email: email.trim(), password, role }); await onDone(); onClose(); }
+    try { await store.createUser({ name: name.trim(), login: login.trim(), password, role }); await onDone(); onClose(); }
     catch (err) { setError((err as Error).message); }
     finally { setBusy(false); }
   }
@@ -194,7 +195,7 @@ function AddUser({ onClose, onDone }: { onClose: () => void; onDone: () => Promi
     <Modal title="Kullanıcı ekle" onClose={onClose}>
       <form onSubmit={submit}>
         <label>Ad soyad<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
-        <label>E-posta<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+        <label>Telefon numarası<input type="text" inputMode="tel" placeholder="05xx xxx xx xx" value={login} onChange={(e) => setLogin(e.target.value)} required /></label>
         <label>Geçici şifre<input value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
         <label>Rol
           <select value={role} onChange={(e) => setRole(e.target.value as Role)}>

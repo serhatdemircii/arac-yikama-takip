@@ -23,23 +23,23 @@ describe('Firebase veri katmanı (kartsız)', () => {
     const s = make();
     expect(await s.hasAdmin!()).toBe(false);
     const admin = whenUser(s, (u) => u?.role === 'admin'); // ekran kurulumdan önce dinlemeye başlar
-    await s.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
+    await s.createFirstAdmin!({ name: 'Serhat', login: 'patron@ornek.com', password: 'gizli123' });
     expect(await admin).toMatchObject({ name: 'Serhat', role: 'admin' });
     expect(await s.hasAdmin!()).toBe(true);
     const other = make();
-    await expect(other.createFirstAdmin!({ name: 'X', email: 'x@ornek.com', password: 'gizli123' })).rejects.toThrow(/zaten/);
+    await expect(other.createFirstAdmin!({ name: 'X', login: 'x@ornek.com', password: 'gizli123' })).rejects.toThrow(/zaten/);
   });
 
   it('yönetici personel hesabı açar (kendi oturumu kapanmaz); personel girer, kendi adına işaretler', async () => {
     const boss = make();
-    await boss.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
+    await boss.createFirstAdmin!({ name: 'Serhat', login: 'patron@ornek.com', password: 'gizli123' });
     await whenUser(boss, (u) => u?.role === 'admin');
-    await boss.createUser({ name: 'Ali Kaya', email: 'ali@ornek.com', password: 'ali1234', role: 'staff' });
+    await boss.createUser({ name: 'Ali Kaya', login: 'ali@ornek.com', password: 'ali1234', role: 'staff' });
     expect(await whenUser(boss, (u) => !!u)).toMatchObject({ name: 'Serhat', role: 'admin' });
     expect((await boss.listUsers()).map((u) => [u.name, u.role]).sort()).toEqual([['Ali Kaya', 'staff'], ['Serhat', 'admin']]);
     const washers = await new Promise<{ name: string }[]>((r) => { const off = boss.watchWashers((w) => { if (w.length === 2) { queueMicrotask(() => off()); r(w); } }); });
     expect(washers.map((w) => w.name).sort()).toEqual(['Ali Kaya', 'Serhat']);
-    await expect(boss.createUser({ name: 'Ali 2', email: 'ali@ornek.com', password: 'ali1234', role: 'staff' })).rejects.toThrow('Bu e-posta zaten kayıtlı.');
+    await expect(boss.createUser({ name: 'Ali 2', login: 'ali@ornek.com', password: 'ali1234', role: 'staff' })).rejects.toThrow('Bu e-posta zaten kayıtlı.');
 
     const ali = make();
     await ali.signIn('ali@ornek.com', 'ali1234');
@@ -52,9 +52,9 @@ describe('Firebase veri katmanı (kartsız)', () => {
 
   it('yönetici rol değiştirir ve erişimi kaldırır', async () => {
     const boss = make();
-    await boss.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
+    await boss.createFirstAdmin!({ name: 'Serhat', login: 'patron@ornek.com', password: 'gizli123' });
     await whenUser(boss, (u) => u?.role === 'admin');
-    await boss.createUser({ name: 'Ali', email: 'ali@ornek.com', password: 'ali1234', role: 'staff' });
+    await boss.createUser({ name: 'Ali', login: 'ali@ornek.com', password: 'ali1234', role: 'staff' });
     const ali = make();
     await ali.signIn('ali@ornek.com', 'ali1234');
     const me = (await whenUser(ali, (u) => !!u))!;
@@ -69,7 +69,7 @@ describe('Firebase veri katmanı (kartsız)', () => {
     await fetch(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'patron@ornek.com', password: 'gizli123' }),
     });
-    await s.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
+    await s.createFirstAdmin!({ name: 'Serhat', login: 'patron@ornek.com', password: 'gizli123' });
     expect(await whenUser(s, (u) => u?.role === 'admin')).toMatchObject({ role: 'admin' });
   });
 
@@ -81,13 +81,13 @@ describe('Firebase veri katmanı (kartsız)', () => {
     const admin = whenUser(s, (u) => u?.role === 'admin');
     await s.signIn('patron@ornek.com', 'gizli123'); // henüz üye değil: belge yok
     await new Promise((r) => setTimeout(r, 800));
-    await s.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
+    await s.createFirstAdmin!({ name: 'Serhat', login: 'patron@ornek.com', password: 'gizli123' });
     expect(await Promise.race([admin, new Promise((r) => setTimeout(() => r('zaman aşımı'), 5000))])).toMatchObject({ role: 'admin' });
   });
 
   it('kurulum biter bitmez açılan ekran listeleri kuralca reddedilmez (kullanıcı sunucu onayından sonra gelir)', async () => {
     const s = make();
-    const setup = s.createFirstAdmin!({ name: 'Serhat', email: 'patron@ornek.com', password: 'gizli123' });
+    const setup = s.createFirstAdmin!({ name: 'Serhat', login: 'patron@ornek.com', password: 'gizli123' });
     await whenUser(s, (u) => u?.role === 'admin'); // ekran bu anda Bugün listelerini açar
     const got = await Promise.race([
       new Promise((r) => { const off = s.watchVehicles(() => { queueMicrotask(() => off()); r('liste geldi'); }); }),
@@ -95,5 +95,22 @@ describe('Firebase veri katmanı (kartsız)', () => {
     ]);
     await setup;
     expect(got).toBe('liste geldi');
+  });
+
+  it('telefon numarasıyla: yönetici kurulur, personel açılır, personel numarasını farklı yazsa da girer', async () => {
+    const boss = make();
+    await boss.createFirstAdmin!({ name: 'Serhat', login: '0532 000 00 01', password: 'gizli123' });
+    await whenUser(boss, (u) => u?.role === 'admin');
+    await boss.createUser({ name: 'Ali Kaya', login: '0533 111 22 33', password: 'ali1234', role: 'staff' });
+    const users = await boss.listUsers();
+    expect(users.find((u) => u.name === 'Ali Kaya')).toMatchObject({ phone: '05331112233' });
+    expect(users.find((u) => u.name === 'Serhat')).toMatchObject({ phone: '05320000001' });
+    await expect(boss.createUser({ name: 'Ali 2', login: '+90 533 111 22 33', password: 'ali1234', role: 'staff' })).rejects.toThrow('Bu numara zaten kayıtlı.');
+    await expect(boss.createUser({ name: 'X', login: '0212 111 22 33', password: 'ali1234', role: 'staff' })).rejects.toThrow('Telefon numarası geçersiz.');
+    const ali = make();
+    await ali.signIn('5331112233', 'ali1234');
+    expect(await whenUser(ali, (u) => !!u)).toMatchObject({ name: 'Ali Kaya', role: 'staff' });
+    const yanlis = make();
+    await expect(yanlis.signIn('0533 111 22 33', 'yanlis1')).rejects.toThrow('Telefon numarası veya şifre hatalı.');
   });
 });

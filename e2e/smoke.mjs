@@ -18,7 +18,7 @@ try {
   // Personel: giriş, 3 aracı işaretle
   const staff = await browser.newPage();
   await staff.goto(`${BASE}/giris`);
-  await staff.getByLabel('E-posta').fill('personel@ornek.com');
+  await staff.getByLabel('Telefon numarası').fill('personel@ornek.com');
   await staff.getByLabel('Şifre').fill('gizli123');
   await staff.getByRole('button', { name: 'Giriş yap' }).click();
   await staff.getByText('0 / 100 yıkandı').waitFor();
@@ -38,7 +38,7 @@ try {
   // Yetkili: raporlarda bugün
   const admin = await (await browser.newContext()).newPage();
   await admin.goto(`${BASE}/giris`);
-  await admin.getByLabel('E-posta').fill('yetkili@ornek.com');
+  await admin.getByLabel('Telefon numarası').fill('yetkili@ornek.com');
   await admin.getByLabel('Şifre').fill('gizli123');
   await admin.getByRole('button', { name: 'Giriş yap' }).click();
   await admin.getByRole('link', { name: 'Raporlar' }).click();
