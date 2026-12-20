@@ -3,7 +3,7 @@ import { expectedVehicles, formatPlate, isExpected, normalizePlate, summarizeDay
 import type { Vehicle } from '@ayt/shared';
 import { useAuth } from '../auth/AuthProvider';
 import { useDay, useLocal, useStore, useVehicles, useVisits, useWashers } from '../data/StoreContext';
-import type { WasherRef } from '../data/store';
+import type { WashDetails, WasherRef } from '../data/store';
 import { washerOf } from '@ayt/shared';
 import { Icon } from '../Icon';
 import { Ring } from '../Ring';
@@ -11,6 +11,7 @@ import { useConfirm } from '../Confirm';
 import { CameraButton } from '../CameraButton';
 import { ScanSheet } from './ScanSheet';
 import { WasherPicker } from './WasherPicker';
+import { WashCheckSheet } from './WashCheckSheet';
 
 export function formatDateTr(date: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -31,6 +32,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const visitBy = useMemo(() => new Map((visits ?? []).map((v) => [v.plateNorm, v])), [visits]);
   const admin = user?.role === 'admin';
   const [photo, setPhoto] = useState<File | null>(null);
+  const [checking, setChecking] = useState<{ vehicle: Vehicle; washer: WasherRef } | null>(null);
   const local = useLocal();
   // tablette yıkayan, seçili kişidir; diğer sürümlerde giriş yapan kişi
   const currentWasher: WasherRef | null = local
@@ -55,18 +57,17 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
     inputRef.current?.focus();
     if (arrivedSet.has(v.plateNorm)) return setMsg({ kind: 'warn', text: `${v.plate} zaten işaretli.` });
     if (!currentWasher) return setMsg({ kind: 'warn', text: 'Önce yıkayanı seçin.' });
-    setMsg({ kind: 'ok', text: `${v.plate} yıkandı olarak işaretlendi.` });
-    try {
-      await store.markArrived(date, v.plateNorm, user.uid, currentWasher);
-    } catch {
-      setMsg({ kind: 'warn', text: `${v.plate} kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.` });
-    }
+    setMsg(null);
+    setChecking({ vehicle: v, washer: currentWasher });
   }
 
-  async function markOrThrow(v: Vehicle, washer: WasherRef) {
-    if (!user) return;
-    await store.markArrived(date, v.plateNorm, user.uid, washer);
-    setMsg({ kind: 'ok', text: `${v.plate} yıkandı olarak işaretlendi.` });
+  /** Kontrol ekranında "Yıkamayı tamamla" basılınca: kayıt yazılır (hata olursa ekran açık kalır) */
+  async function complete(details: WashDetails) {
+    if (!user || !checking) return;
+    const { vehicle, washer } = checking;
+    await store.markArrived(date, vehicle.plateNorm, user.uid, washer, details);
+    setChecking(null);
+    setMsg({ kind: 'ok', text: `${vehicle.plate} yıkandı olarak işaretlendi.` });
   }
 
   async function unmark(v: Vehicle) {
@@ -179,8 +180,12 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
       {editable && !day.holiday && <CameraButton onPhoto={setPhoto} />}
       {photo && vehicles && (
         <ScanSheet photo={photo} date={date} isToday={isToday} expected={expected} vehicles={vehicles} arrived={arrivedSet}
-          onMark={markOrThrow} onClose={() => setPhoto(null)}
+          onMark={async (v, washer) => { setChecking({ vehicle: v, washer }); }} onClose={() => setPhoto(null)}
           onRetake={() => { setPhoto(null); setTimeout(() => (document.querySelector('input[aria-label="Plakayı çek"]') as HTMLInputElement | null)?.click(), 0); }} />
+      )}
+      {checking && (
+        <WashCheckSheet vehicle={checking.vehicle} washer={checking.washer} date={date}
+          onDone={complete} onClose={() => { setChecking(null); inputRef.current?.focus(); }} />
       )}
     </div>
   );

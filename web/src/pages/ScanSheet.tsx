@@ -76,7 +76,7 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
   function verdict(v: Vehicle) {
     if (!isExpected(v, date)) return <p className="notice">{isToday ? 'Bu aracın bugün yıkama günü değil.' : 'Bu aracın bu tarihte yıkama günü değil.'}</p>;
     if (arrived.has(v.plateNorm)) return <p className="ok-notice">Bu araç zaten işaretli.</p>;
-    return <button className="btn primary block big" disabled={busy} onClick={() => mark(v)}>Yıkandı olarak işaretle</button>;
+    return <button className="btn primary block big" disabled={busy} onClick={() => mark(v)}>Kontrole geç</button>;
   }
 
   return (

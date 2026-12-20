@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Vehicle } from '@ayt/shared';
 import { Today } from './Today';
-import { renderWithStore } from '../test-utils';
+import { renderWithStore, completeWashCheck } from '../test-utils';
 
 function firstValue<T>(watch: (cb: (v: T) => void) => () => void): T {
   let got!: T; watch((v) => { got = v; })(); return got;
@@ -26,6 +26,7 @@ describe('Bugün ekranı', () => {
     expect(within(sug).getAllByText(target.plate.slice(0, 2), { exact: false }).length).toBeGreaterThan(0);
     await user.clear(input);
     await user.type(input, `${target.plate.toLowerCase()}{Enter}`);
+    await completeWashCheck(user);
     expect(await screen.findByText('71 / 100 yıkandı')).toBeInTheDocument();
     expect(input).toHaveValue('');
   });
@@ -63,6 +64,7 @@ describe('Bugün ekranı hatalar', () => {
     const vs = firstValue<Vehicle[]>((cb) => store.watchVehicles(cb));
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('Plaka yazın'), `${vs[90].plateNorm}{Enter}`);
+    await completeWashCheck(user);
     expect(await screen.findByText(/kaydedilemedi/)).toBeInTheDocument();
   });
 });

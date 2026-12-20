@@ -17,3 +17,12 @@ export async function renderWithStore(ui: ReactNode, as: 'yetkili' | 'personel' 
   );
   return store;
 }
+
+/** Yıkama kontrol ekranında tüm maddeleri işaretleyip km yazar ve tamamlar */
+export async function completeWashCheck(user: { click(e: Element): Promise<void>; type(e: Element, t: string): Promise<void> }, km = '1000') {
+  const { screen, within } = await import('@testing-library/react');
+  const dialog = await screen.findByRole('dialog', { name: 'Yıkama kontrolü' });
+  for (const box of within(dialog).queryAllByRole('checkbox')) await user.click(box);
+  await user.type(within(dialog).getByLabelText('Kilometre'), km);
+  await user.click(within(dialog).getByRole('button', { name: 'Yıkamayı tamamla' }));
+}

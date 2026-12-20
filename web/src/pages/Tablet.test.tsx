@@ -5,7 +5,7 @@ import type { Vehicle, Visit, Washer } from '@ayt/shared';
 import { App } from '../App';
 import { createLocalStore, memoryPersist } from '../data/localStore';
 import type { DataStore } from '../data/store';
-import { TEST_NOW } from '../test-utils';
+import { TEST_NOW, completeWashCheck } from '../test-utils';
 import { holdLock } from '../lib/lockHold';
 
 const car: Vehicle = {
@@ -71,6 +71,7 @@ describe('Tablet sürümü', () => {
     expect(last<Visit[]>((cb) => store.watchVisits('2026-12-22', cb))).toEqual([]);
     await user.selectOptions(screen.getByLabelText('Yıkayan'), 'Ali');
     await user.type(input, '34ABC123{Enter}');
+    await completeWashCheck(user);
     expect(await screen.findByText('34 ABC 123 yıkandı olarak işaretlendi.')).toBeInTheDocument();
     expect(last<Visit[]>((cb) => store.watchVisits('2026-12-22', cb))[0]).toMatchObject({ washedByName: 'Ali' });
     expect(last<{ currentWasher: string | null }>((cb) => store.watchLocal!(cb)).currentWasher).not.toBeNull();
