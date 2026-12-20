@@ -6,3 +6,4 @@ export * from './importVehicles';
 export * from './notify';
 export * from './plateOcr';
 export * from './localNotify';
+export * from './kmOcr';
