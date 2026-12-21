@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { datesBetween, expectedVehicles, formatPlate, isActiveOn, isExpected, isInService, normalizePlate, returnFromService, sendToService, summarizeDay } from '@ayt/shared';
 import type { Vehicle } from '@ayt/shared';
 import { useAuth } from '../auth/AuthProvider';
-import { useAssignments, useDay, useLocal, useStore, useVehicles, useVisits, useWashers } from '../data/StoreContext';
+import { useAssignments, useDay, useLocal, useStaffWashers, useStore, useVehicles, useVisits, useWashers } from '../data/StoreContext';
 import { AssignSheet } from './AssignSheet';
 import type { WashDetails, WasherRef } from '../data/store';
 import { washerOf } from '@ayt/shared';
@@ -35,6 +35,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const washers = useWashers();
   const visitBy = useMemo(() => new Map((visits ?? []).map((v) => [v.plateNorm, v])), [visits]);
   const admin = user?.role === 'admin';
+  const staffWashers = useStaffWashers(admin);
   // tablet ortak cihazdır: kilitliyken de tam liste; telefonda yıkayıcı yalnız işini görür
   const fullView = admin || store.kind === 'local';
   const [photo, setPhoto] = useState<File | null>(null);
@@ -125,7 +126,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
     return a > 0 ? `${a} atanan · ${w} yıkadı · ${l} kaldı` : `${w} yıkadı`;
   };
   const people = fullView
-    ? washers.filter((w) => w.active || washedBy(w.uid) > 0).map((w) => ({ uid: w.uid, label: w.name, name: w.name }))
+    ? staffWashers.filter((w) => w.active || washedBy(w.uid) > 0).map((w) => ({ uid: w.uid, label: w.name, name: w.name }))
     : user ? [{ uid: user.uid, label: 'Ben', name: user.name }] : [];
   const picked = people.find((p) => p.uid === who) ?? null;
   const missingShown = picked ? missingList.filter((v) => assignments.get(v.plateNorm)?.uid === picked.uid) : missingList;

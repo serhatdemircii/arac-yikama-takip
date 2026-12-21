@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expectedVehicles } from '@ayt/shared';
 import type { Vehicle, Visit } from '@ayt/shared';
@@ -29,6 +29,17 @@ describe('Kişiye göre süzme', () => {
     await user.click(screen.getByRole('button', { name: 'Herkes' }));
     expect(screen.getByRole('button', { name: 'Yıkananlar (70)' })).toBeInTheDocument();
     expect(screen.queryByText(/Ali Kaya:/)).toBeNull();
+  });
+
+  it('yetkililer yıkamacı listesinde görünmez (süzgeç ve atama)', async () => {
+    await renderWithStore(<Today />, 'yetkili');
+    const user = userEvent.setup();
+    await screen.findByRole('button', { name: 'Ali Kaya (12)' });
+    expect(screen.queryByRole('button', { name: /^Demo Yetkili/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Araç ata' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Araç ata' });
+    expect(within(dialog).queryByRole('option', { name: 'Demo Yetkili' })).toBeNull();
+    expect(within(dialog).getByRole('option', { name: 'Ali Kaya' })).toBeInTheDocument();
   });
 
   it('personel kendi sayısını görür: kaç yıkadı, kaç kaldı', async () => {

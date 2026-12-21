@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import type { Vehicle } from '@ayt/shared';
-import { useAssignments, useStore, useWashers } from '../data/StoreContext';
+import { useAssignments, useStaffWashers, useStore } from '../data/StoreContext';
 import { Modal } from '../Modal';
 
 /** Yönetici: o günün yıkanmamış araçlarını personele atar (her gün yeniden karar verilir) */
 export function AssignSheet({ date, vehicles, onClose }: { date: string; vehicles: Vehicle[]; onClose: () => void }) {
   const store = useStore();
   const assignments = useAssignments(date);
-  const washers = useWashers().filter((w) => w.active);
+  const washers = useStaffWashers(true).filter((w) => w.active);
   const [who, setWho] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);

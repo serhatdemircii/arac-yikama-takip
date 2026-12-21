@@ -46,6 +46,22 @@ export function useWashers(): Washer[] {
   const s = useStore();
   return useWatch<Washer[]>((cb) => s.watchWashers(cb), [], [s]);
 }
+/**
+ * Yıkamacılar: yetkili (yönetici) rolündekiler hariç. Roller yalnız yöneticiye açık olduğundan
+ * liste yönetici ekranında süzülür; diğer ekranlarda tüm yıkayanlar döner.
+ */
+export function useStaffWashers(isAdmin: boolean): Washer[] {
+  const s = useStore();
+  const washers = useWashers();
+  const [admins, setAdmins] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!isAdmin) return;
+    let live = true;
+    s.listUsers().then((us) => { if (live) setAdmins(new Set(us.filter((u) => u.role === 'admin').map((u) => u.uid))); }, () => {});
+    return () => { live = false; };
+  }, [s, isAdmin]);
+  return washers.filter((w) => !admins.has(w.uid));
+}
 /** Yalnız tablet (yerel) sürümde: seçili yıkayan ve son yedek tarihi. Diğer sürümlerde null. */
 export function useLocal(): LocalState | null {
   const s = useStore();
