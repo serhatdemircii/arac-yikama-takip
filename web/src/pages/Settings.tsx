@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Role } from '@ayt/shared';
-import { formatPhone } from '@ayt/shared';
+import { formatPhone, normalizePhone } from '@ayt/shared';
 import { useAuth } from '../auth/AuthProvider';
 import { useSettings, useStore } from '../data/StoreContext';
 import type { AppUser } from '../data/store';
@@ -149,6 +149,8 @@ export function Settings() {
               <div className="main">
                 <div className="user-name">{u.name}</div>
                 {u.phone ? <div className="sub">{formatPhone(u.phone)}</div> : u.email ? <div className="sub">{u.email}</div> : null}
+                {u.pendingPhone && !u.phoneError && <div className="sub"><span className="pill amber">Yeni numara bekliyor: {formatPhone(u.pendingPhone)}</span></div>}
+                {u.phoneError && <div className="sub"><span className="pill red">Numara değişmedi: {u.phoneError}</span></div>}
               </div>
               <div className="user-actions">
                 <select value={u.role} disabled={u.uid === user?.uid}
@@ -157,7 +159,7 @@ export function Settings() {
                   <option value="admin">{ROLE_LABEL.admin}</option>
                 </select>
                 {store.renameUser && (
-                  <button className="btn small" aria-label={`${u.name} adını düzelt`} onClick={() => setRenaming(u)}>Adı düzelt</button>
+                  <button className="btn small" aria-label={`${u.name} düzenle`} onClick={() => setRenaming(u)}>Düzenle</button>
                 )}
                 {store.removeAccess && u.uid !== user?.uid && (
                   <button className="btn small danger" onClick={() => removeAccess(u)}>Erişimi kaldır</button>
@@ -176,8 +178,13 @@ export function Settings() {
       )}
 
       {renaming && (
-        <RenameUser user={renaming} onClose={() => setRenaming(null)}
-          onSave={async (name) => { await store.renameUser!(renaming.uid, name); setUsers(await store.listUsers()); setToast('Ad düzeltildi.'); }} />
+        <EditUser user={renaming} onClose={() => setRenaming(null)}
+          onSave={async (name, phone) => {
+            if (name !== renaming.name) await store.renameUser!(renaming.uid, name);
+            if (phone) await store.changePhone!(renaming.uid, phone);
+            setUsers(await store.listUsers());
+            setToast(phone && store.kind !== 'demo' ? 'Kaydedildi. Yeni numara en geç 30 dakika içinde geçerli olur.' : 'Kaydedildi.');
+          }} />
       )}
       {adding && <AddUser onClose={() => setAdding(false)} onDone={async () => { setUsers(await store.listUsers()); setToast('Kullanıcı oluşturuldu.'); }} />}
       {toast && <div className="toast" role="status">{toast}</div>}
@@ -230,23 +237,44 @@ function AddUser({ onClose, onDone }: { onClose: () => void; onDone: () => Promi
   );
 }
 
-function RenameUser({ user, onSave, onClose }: { user: AppUser; onSave: (name: string) => Promise<void>; onClose: () => void }) {
+function EditUser({ user, onSave, onClose }: {
+  user: AppUser; onSave: (name: string, phone: string | null) => Promise<void>; onClose: () => void;
+}) {
+  const store = useStore();
   const [name, setName] = useState(user.name);
+  const [phone, setPhone] = useState(user.pendingPhone ?? user.phone ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
     const n = name.trim().replace(/\s+/g, ' ');
     if (!n) return setError('Ad boş olamaz');
+    let p: string | null = null;
+    if (phone.trim() && phone.trim() !== (user.pendingPhone ?? user.phone ?? '')) {
+      p = normalizePhone(phone);
+      if (!p) return setError('Telefon numarası geçersiz (05XX XXX XX XX).');
+      if (p === user.phone) p = null;
+    }
     setBusy(true);
-    try { await onSave(n); onClose(); }
-    catch { setError('Kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.'); setBusy(false); }
+    try {
+      if (p) {
+        const others = (await store.listUsers()).filter((u) => u.uid !== user.uid);
+        if (others.some((u) => u.phone === p || u.pendingPhone === p)) { setBusy(false); return setError('Bu numara başka bir kullanıcıda kayıtlı.'); }
+      }
+      await onSave(n, p); onClose();
+    } catch { setError('Kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.'); setBusy(false); }
   }
   return (
-    <Modal title="Adı düzelt" onClose={onClose}>
+    <Modal title="Kullanıcıyı düzenle" onClose={onClose}>
       <form onSubmit={submit}>
-        <label>Ad soyad<input value={name} onChange={(e) => { setName(e.target.value); setError(''); }} autoFocus /></label>
-        <p className="muted">Yeni ad listelerde ve raporlarda görünür.</p>
+        <label>Ad soyad<input value={name} onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
+        {store.changePhone && (
+          <label>Telefon<input type="tel" inputMode="tel" value={phone} placeholder="05xx xxx xx xx"
+            onChange={(e) => { setPhone(e.target.value); setError(''); }} /></label>
+        )}
+        {store.changePhone && store.kind !== 'demo' && (
+          <p className="muted">Telefon numarası giriş bilgisidir: yeni numara en geç 30 dakika içinde geçerli olur, şifre aynı kalır. O zamana kadar eski numarayla giriş yapılır.</p>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary block" disabled={busy}>Kaydet</button>
       </form>

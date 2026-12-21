@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Vehicle } from '@ayt/shared';
 import { App } from '../App';
@@ -73,12 +73,12 @@ describe('Yönetici görünümü', () => {
   });
 });
 
-describe('Kullanıcı adı düzeltme', () => {
+describe('Kullanıcı düzenleme', () => {
   it('yönetici bir kişinin adını düzeltir; yıkamacı listesinde de yeni ad görünür', async () => {
     const { store, user } = await open('yetkili', '/ayarlar');
     const row = (await screen.findByText('Demo Personel')).closest('.item') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: 'Demo Personel adını düzelt' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Adı düzelt' });
+    await user.click(within(row).getByRole('button', { name: 'Demo Personel düzenle' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Kullanıcıyı düzenle' });
     const input = within(dialog).getByLabelText('Ad soyad');
     await user.clear(input);
     await user.type(input, 'Ayşe Demir');
@@ -92,11 +92,30 @@ describe('Kullanıcı adı düzeltme', () => {
   it('boş ad kaydedilmez', async () => {
     const { user } = await open('yetkili', '/ayarlar');
     const row = (await screen.findByText('Demo Personel')).closest('.item') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: 'Demo Personel adını düzelt' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Adı düzelt' });
+    await user.click(within(row).getByRole('button', { name: 'Demo Personel düzenle' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Kullanıcıyı düzenle' });
     await user.clear(within(dialog).getByLabelText('Ad soyad'));
     await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Ad boş olamaz');
+  });
+
+  it('geçersiz ya da başkasına ait numara kaydedilmez; geçerli numara kaydedilir', async () => {
+    const { store, user } = await open('yetkili', '/ayarlar');
+    const row = (await screen.findByText('Demo Personel')).closest('.item') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: 'Demo Personel düzenle' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Kullanıcıyı düzenle' });
+    const phone = within(dialog).getByLabelText('Telefon');
+    await user.clear(phone); await user.type(phone, '0212 111');
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Telefon numarası geçersiz');
+    await store.createUser({ name: 'Veli', login: '0533 111 22 33', password: 'gizli123', role: 'staff' });
+    await user.clear(phone); await user.type(phone, '05331112233');
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Bu numara başka bir kullanıcıda kayıtlı');
+    await user.clear(phone); await user.type(phone, '0544 777 88 99');
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await store.listUsers()).find((u) => u.uid === 'demo-staff')?.phone).toBe('05447778899');
   });
 });
 

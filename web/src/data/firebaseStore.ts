@@ -213,8 +213,19 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
     },
 
     async listUsers() {
-      const s = await getDocs(collection(db, 'users'));
-      return s.docs.map((d) => ({ uid: d.id, name: d.data().name, role: d.data().role as Role, ...(d.data().phone ? { phone: d.data().phone as string } : {}) }));
+      const [s, pending] = await Promise.all([getDocs(collection(db, 'users')), getDocs(collection(db, 'telDegisim')).catch(() => null)]);
+      const req = new Map((pending?.docs ?? []).map((d) => [d.id, d.data()]));
+      return s.docs.map((d) => {
+        const r = req.get(d.id);
+        return {
+          uid: d.id, name: d.data().name, role: d.data().role as Role,
+          ...(d.data().phone ? { phone: d.data().phone as string } : {}),
+          ...(r ? { pendingPhone: r.phone as string, ...(r.error ? { phoneError: r.error as string } : {}) } : {}),
+        };
+      });
+    },
+    async changePhone(uid, phone) {
+      await setDoc(doc(db, 'telDegisim', uid), { phone, by: auth.currentUser!.uid, at: serverTimestamp() });
     },
     async createUser(input) {
       const name = input.name.trim();

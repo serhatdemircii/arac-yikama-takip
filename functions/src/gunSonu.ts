@@ -3,6 +3,8 @@
 import { cert, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
+import { getAuth } from 'firebase-admin/auth';
+import { runPhoneChanges } from './telDegisim';
 import { runEndOfDay } from './endOfDay';
 import { runServiceCheck } from './serviceCheck';
 import { runNewVehicleCheck } from './newVehicles';
@@ -28,6 +30,8 @@ export async function main(): Promise<void> {
     return;
   }
   initializeApp({ credential: cert(sa as Parameters<typeof cert>[0]), projectId: sa.project_id });
+  const tel = await runPhoneChanges(getFirestore(), getAuth());
+  if (tel.done || tel.failed) console.log(`Telefon değişikliği: ${tel.done} uygulandı, ${tel.failed} yapılamadı.`);
   const result = await runEndOfDay(getFirestore(), getMessaging(), new Date());
   console.log({ not_yet: 'Bildirim saati henüz gelmedi.', already_sent: 'Bugünün bildirimi zaten gönderildi.', sent: 'Gün sonu özeti kaydedildi ve bildirim gönderildi.' }[result]);
   const bakim = await runServiceCheck(getFirestore(), getMessaging(), new Date());

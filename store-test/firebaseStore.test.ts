@@ -56,6 +56,10 @@ describe('Firebase veri katmanı (kartsız)', () => {
     const renamed = await new Promise<{ uid: string; name: string }[]>((r) => { const off = boss.watchWashers((w) => { if (w.some((x) => x.name === 'Ali Kayaa')) { queueMicrotask(() => off()); r(w); } }); });
     expect(renamed.find((w) => w.uid === me.uid)?.name).toBe('Ali Kayaa');
     expect((await boss.listUsers()).find((u) => u.uid === me.uid)?.name).toBe('Ali Kayaa');
+    // telefon değişikliği: yönetici ister, liste bekleyen numarayı gösterir; personel isteyemez
+    await expect(ali.changePhone!(me.uid, '05447778899')).rejects.toThrow();
+    await boss.changePhone!(me.uid, '05447778899');
+    expect((await boss.listUsers()).find((u) => u.uid === me.uid)?.pendingPhone).toBe('05447778899');
     // günlük atama: yönetici atar, personel görür ama atayamaz
     await boss.assign!(today, ['34ABC123'], { uid: me.uid, name: me.name });
     const seen = await new Promise<Map<string, { uid: string }>>((r) => { const off = ali.watchAssignments!(today, (m) => { if (m.size) { queueMicrotask(() => off()); r(m); } }); });

@@ -89,6 +89,18 @@ describe('firestore kuralları', () => {
     await assertSucceeds(getDoc(doc(staff(), `atama/${today}`)));
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), `atama/${today}`)));
   });
+  it('telefon değişikliği isteğini yalnız yönetici yazar/okur; numara ve kişi denetlenir', async () => {
+    const req = (by: string, phone = '05331112233') => ({ phone, by, at: serverTimestamp() });
+    await assertFails(setDoc(doc(staff(), 'telDegisim/staff1'), req('staff1')));
+    await assertFails(getDoc(doc(staff(), 'telDegisim/staff1')));
+    await assertFails(setDoc(doc(admin(), 'telDegisim/staff1'), req('admin1', '0212 111')));
+    await assertFails(setDoc(doc(admin(), 'telDegisim/staff1'), req('staff1')));
+    await assertFails(setDoc(doc(admin(), 'telDegisim/yok'), req('admin1')));
+    await assertFails(setDoc(doc(admin(), 'telDegisim/staff1'), { ...req('admin1'), x: 1 }));
+    await assertSucceeds(setDoc(doc(admin(), 'telDegisim/staff1'), req('admin1')));
+    await assertSucceeds(getDoc(doc(admin(), 'telDegisim/staff1')));
+    await assertSucceeds(deleteDoc(doc(admin(), 'telDegisim/staff1')));
+  });
   it('bakım takibini üyeler okur, girişsiz okunmaz, yönetici dahil kimse yazamaz', async () => {
     await assertSucceeds(getDoc(doc(staff(), 'bakim/34ABC123')));
     await assertSucceeds(getDoc(doc(admin(), 'bakim/34ABC123')));

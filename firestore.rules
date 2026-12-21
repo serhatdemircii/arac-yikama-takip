@@ -125,6 +125,16 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Telefon (giriş numarası) değişikliği: yönetici ister, sunucu (gün sonu görevi, ~30 dk) uygular
+    match /telDegisim/{uid} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && request.resource.data.keys().hasOnly(['phone', 'by', 'at'])
+        && request.resource.data.phone is string && request.resource.data.phone.matches('05[0-9]{9}')
+        && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+    }
+
     match /washers/{uid} {
       allow read: if member();
       allow write: if isAdmin();

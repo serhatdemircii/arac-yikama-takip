@@ -2,7 +2,11 @@ import type { DayInfo, Role, Vehicle, Visit, Washer } from '@ayt/shared';
 
 export type Unsub = () => void;
 export interface WasherRef { uid: string; name: string }
-export interface AppUser { uid: string; name: string; role: Role; email?: string; phone?: string }
+export interface AppUser {
+  uid: string; name: string; role: Role; email?: string; phone?: string;
+  /** Telefon değişikliği sunucuda bekliyor (en geç ~30 dk) ya da yapılamadı */
+  pendingPhone?: string; phoneError?: string;
+}
 export interface Settings {
   notifyTime: string; checklist: string[];
   /** Bakım aralığı ve uyarı mesafesi (yoksa varsayılan 10.000 / 1.000 km) */
@@ -78,6 +82,8 @@ export interface DataStore {
   setRole(uid: string, role: Role): Promise<void>;
   /** Kullanıcının adını düzeltir (yıkamacı listesindeki ad da değişir) */
   renameUser?(uid: string, name: string): Promise<void>;
+  /** Giriş numarasını değiştirir (sunucuda uygulanır; numara 05XXXXXXXXX biçiminde) */
+  changePhone?(uid: string, phone: string): Promise<void>;
 
   /** Fotoğraftaki yazıyı okur; fotoğraf saklanmaz */
   readPlate(image: Blob): Promise<string>;
