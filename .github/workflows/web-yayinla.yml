@@ -1,0 +1,72 @@
+# Web sürümünü (iPhone ve her tarayıcı için) Firebase Hosting'e yayınlar: https://<proje>.web.app
+# Kod değişince kendiliğinden çalışır; Actions → "Web sürümünü yayınla" → Run workflow ile de çalıştırılır.
+# Gerekli gizli: FIREBASE_SERVICE_ACCOUNT (hizmet hesabında "Firebase Hosting Yöneticisi" yetkisi olmalı).
+name: Web sürümünü yayınla
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['web/**', 'shared/**', 'firebase.json', '.github/workflows/web-yayinla.yml', 'package-lock.json']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-yayinla
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gizli var mı
+        id: sa
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ -z "$SA" ]; then echo "::warning::FIREBASE_SERVICE_ACCOUNT gizli anahtarı yok: web sürümü yayınlanmadı."; exit 0; fi
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && [ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]; then echo "::notice::Ana dal dışı: yayınlanmaz."; exit 0; fi
+          echo "var=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.sa.outputs.var == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Kurulum ve testler
+        if: steps.sa.outputs.var == 'true'
+        run: |
+          npm ci
+          npx vitest run --project shared --project web
+
+      - name: Derle
+        if: steps.sa.outputs.var == 'true'
+        run: npm -w web run build
+
+      - name: Yayınla
+        if: steps.sa.outputs.var == 'true'
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          PROJECT=$(node -e "console.log(require(process.env.GOOGLE_APPLICATION_CREDENTIALS).project_id)")
+          if ! npx firebase deploy --only hosting --project "$PROJECT" --non-interactive > "$RUNNER_TEMP/deploy.log" 2>&1; then
+            cat "$RUNNER_TEMP/deploy.log"
+            {
+              echo "### Web sürümü yayınlanamadı"
+              echo "Hizmet hesabına **Firebase Hosting Yöneticisi** (Firebase Hosting Admin) yetkisi eklenmeli ya da Firebase konsolunda Hosting bir kez **Başlayın** ile açılmalı."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/deploy.log"
+          echo "### Web sürümü yayınlandı: https://$PROJECT.web.app" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Gizli dosyayı sil
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
