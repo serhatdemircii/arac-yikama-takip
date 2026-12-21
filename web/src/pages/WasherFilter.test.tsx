@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expectedVehicles } from '@ayt/shared';
+import type { Vehicle, Visit } from '@ayt/shared';
+import type { DataStore } from '../data/store';
+import { Today } from './Today';
+import { renderWithStore } from '../test-utils';
+
+// Demo: bugün ilk 70 araç sırayla 6 personele yıkatılmış → Demo Personel ve Ali Kaya 12'şer araç
+const DATE = '2026-12-22';
+function first<T>(w: (cb: (v: T) => void) => () => void): T { let g!: T; w((v) => { g = v; })(); return g; }
+function missing(store: DataStore): Vehicle[] {
+  const vs = first<Vehicle[]>((cb) => store.watchVehicles(cb));
+  const done = new Set(first<Visit[]>((cb) => store.watchVisits(DATE, cb)).map((v) => v.plateNorm));
+  return expectedVehicles(vs, { date: DATE, holiday: false }).filter((v) => !done.has(v.plateNorm));
+}
+
+describe('Kişiye göre süzme', () => {
+  it('yönetici kişi seçince o kişinin yıkadıklarını ve kalan atananlarını görür', async () => {
+    const store = await renderWithStore(<Today />, 'yetkili');
+    const [a, b, c] = missing(store);
+    await store.assign!(DATE, [a.plateNorm, b.plateNorm, c.plateNorm], { uid: 'st-ali', name: 'Ali Kaya' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Ali Kaya (12)' }));
+    expect(screen.getByText('Ali Kaya: 3 atanan · 12 yıkadı · 3 kaldı')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yıkanmayanlar (3)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yıkananlar (12)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Herkes' }));
+    expect(screen.getByRole('button', { name: 'Yıkananlar (70)' })).toBeInTheDocument();
+    expect(screen.queryByText(/Ali Kaya:/)).toBeNull();
+  });
+
+  it('personel kendi sayısını görür: kaç yıkadı, kaç kaldı', async () => {
+    const store = await renderWithStore(<Today />, 'personel');
+    expect(await screen.findByText('Bugün siz: 12 araç yıkadınız')).toBeInTheDocument();
+    const [a, b] = missing(store);
+    await store.assign!(DATE, [a.plateNorm, b.plateNorm], { uid: 'demo-staff', name: 'Demo Personel' });
+    expect(await screen.findByText('Size atanan 2 araç · 12 yıkadınız · 2 kaldı')).toBeInTheDocument();
+  });
+
+  it('personel atananı yıkadıkça kalan düşer (7 atanan, 5 yıkandı → 2 kaldı)', async () => {
+    const store = await renderWithStore(<Today />, 'personel');
+    const seven = missing(store).slice(0, 7);
+    const me = { uid: 'demo-staff', name: 'Demo Personel' };
+    await store.assign!(DATE, seven.map((v) => v.plateNorm), me);
+    for (const v of seven.slice(0, 5)) await store.markArrived(DATE, v.plateNorm, me.uid, me, { km: 1, checks: [] });
+    expect(await screen.findByText('Size atanan 7 araç · 17 yıkadınız · 2 kaldı')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bana atanan araçlar (2)' })).toBeInTheDocument();
+  });
+
+  it('personel "Ben" seçince yalnız kendi yıkadıklarını görür', async () => {
+    await renderWithStore(<Today />, 'personel');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Ben (12)' }));
+    expect(screen.getByRole('button', { name: 'Yıkananlar (12)' })).toBeInTheDocument();
+  });
+});

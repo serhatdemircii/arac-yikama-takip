@@ -27,6 +27,8 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const day = useDay(date);
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<'missing' | 'arrived' | 'service'>('missing');
+  // kişiye göre süzme: seçili yıkayanın yıkadıkları ve kalan atananları
+  const [who, setWho] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const ask = useConfirm();
@@ -114,14 +116,29 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const missingList = expected.filter((v) => !arrivedSet.has(v.plateNorm));
   // yıkananlar: o gün kaydı olan her araç
   const arrivedList = (vehicles ?? []).filter((v) => arrivedSet.has(v.plateNorm));
-  const shown = tab === 'missing' ? missingList : tab === 'arrived' ? arrivedList : inServiceList;
+  const washedBy = (uid: string) => (visits ?? []).filter((x) => washerOf(x) === uid).length;
+  const leftFor = (uid: string) => missingList.filter((v) => assignments.get(v.plateNorm)?.uid === uid).length;
+  const assignedTo = (uid: string) => [...assignments.values()].filter((w) => w.uid === uid).length;
+  const tally = (uid: string, you: boolean) => {
+    const a = assignedTo(uid); const w = washedBy(uid); const l = leftFor(uid);
+    if (you) return a > 0 ? `Size atanan ${a} araç · ${w} yıkadınız · ${l} kaldı` : `Bugün siz: ${w} araç yıkadınız`;
+    return a > 0 ? `${a} atanan · ${w} yıkadı · ${l} kaldı` : `${w} yıkadı`;
+  };
+  const people = fullView
+    ? washers.filter((w) => w.active || washedBy(w.uid) > 0).map((w) => ({ uid: w.uid, label: w.name, name: w.name }))
+    : user ? [{ uid: user.uid, label: 'Ben', name: user.name }] : [];
+  const picked = people.find((p) => p.uid === who) ?? null;
+  const missingShown = picked ? missingList.filter((v) => assignments.get(v.plateNorm)?.uid === picked.uid) : missingList;
+  const arrivedShown = picked ? arrivedList.filter((v) => { const x = visitBy.get(v.plateNorm); return !!x && washerOf(x) === picked.uid; }) : arrivedList;
+  const shown = tab === 'missing' ? missingShown : tab === 'arrived' ? arrivedShown : inServiceList;
+  const mySum = !fullView && user ? tally(user.uid, true) : null;
   const serviceDays = (v: Vehicle) => {
     const since = v.atServiceSince && v.atServiceSince <= date ? v.atServiceSince : v.atServicePeriods?.find((p) => date >= p.from && date <= p.to)?.from ?? date;
     const n = datesBetween(since, date).length - 1;
     return n === 0 ? (isToday ? 'Bugün servise gitti' : 'Bu gün servise gitti') : `${n} gündür serviste`;
   };
   // personel: atama yapıldıysa yalnız kendine atananlar ve atanmamışlar (yıkandıkça düşer)
-  const grouped = !fullView && tab === 'missing' && assignments.size > 0 && user
+  const grouped = !fullView && !picked && tab === 'missing' && assignments.size > 0 && user
     ? { mine: missingList.filter((v) => assignments.get(v.plateNorm)?.uid === user.uid), free: missingList.filter((v) => !assignments.has(v.plateNorm)) }
     : null;
 
@@ -212,9 +229,22 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
           {admin && editable && store.assign && (
             <button className="btn block" style={{ marginBottom: 10 }} onClick={() => setAssigning(true)}>Araç ata</button>
           )}
+          {mySum && <div className="my-sum" role="status">{mySum}</div>}
+          {people.length > 0 && (
+            <div className="chips" aria-label="Kişiye göre süz">
+              <button className={!picked ? 'chip on' : 'chip'} aria-pressed={!picked} onClick={() => setWho(null)}>Herkes</button>
+              {people.map((p) => (
+                <button key={p.uid} className={picked?.uid === p.uid ? 'chip on' : 'chip'} aria-pressed={picked?.uid === p.uid}
+                  onClick={() => setWho(p.uid)}>{`${p.label} (${washedBy(p.uid)})`}</button>
+              ))}
+            </div>
+          )}
+          {picked && fullView && (
+            <div className="my-sum" role="status">{`${picked.name}: ${tally(picked.uid, false)}`}</div>
+          )}
           <div className="seg">
-            <button className={tab === 'missing' ? 'on' : ''} onClick={() => setTab('missing')}>Yıkanmayanlar ({missingList.length})</button>
-            <button className={tab === 'arrived' ? 'on' : ''} onClick={() => setTab('arrived')}>Yıkananlar ({arrivedList.length})</button>
+            <button className={tab === 'missing' ? 'on' : ''} onClick={() => setTab('missing')}>Yıkanmayanlar ({missingShown.length})</button>
+            <button className={tab === 'arrived' ? 'on' : ''} onClick={() => setTab('arrived')}>Yıkananlar ({arrivedShown.length})</button>
             {fullView && inServiceList.length > 0 && (
               <button className={tab === 'service' ? 'on' : ''} onClick={() => setTab('service')}>Serviste ({inServiceList.length})</button>
             )}
@@ -230,7 +260,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
               </>
             ) : shown.sort((a, b) => a.plateNorm.localeCompare(b.plateNorm)).map(renderRow)}
             {shown.length === 0 && (
-              <div className="empty">{tab === 'missing' ? (summary.expected ? 'Tüm araçlar yıkandı 🎉' : 'Bu gün beklenen araç yok.') : tab === 'arrived' ? 'Henüz yıkanan yok.' : 'Serviste araç yok.'}</div>
+              <div className="empty">{tab === 'missing' ? (picked ? 'Bu kişiye atanıp yıkanmamış araç yok.' : summary.expected ? 'Tüm araçlar yıkandı 🎉' : 'Bu gün beklenen araç yok.') : tab === 'arrived' ? 'Henüz yıkanan yok.' : 'Serviste araç yok.'}</div>
             )}
           </div>
         </>

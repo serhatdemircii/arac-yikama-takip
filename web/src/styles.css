@@ -82,14 +82,15 @@ label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); 
 input, select, textarea { display: block; width: 100%; margin-top: 6px; font: inherit; font-size: 16px; color: var(--ink);
   padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
 input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
-.inline-select { width: auto; margin-top: 4px; padding: 4px 8px; font-size: 13px; border-radius: 10px; background: var(--surface-2); border-color: transparent; color: var(--muted); }
+.inline-select { width: auto; max-width: 100%; margin-top: 4px; padding: 4px 8px; font-size: 13px; border-radius: 10px; background: var(--surface-2); border-color: transparent; color: var(--muted); }
 
 /* ——— Kartlar, listeler ——— */
 .card { background: var(--surface); border-radius: var(--r); padding: 18px; box-shadow: var(--shadow); margin-bottom: 14px; }
 .list { background: var(--surface); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); }
 .item { display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-bottom: 1px solid var(--line); }
 .item:last-child { border-bottom: 0; }
-.item .main { flex: 1; }
+.item .main { flex: 1; min-width: 0; }
+.item .main .sub { overflow: hidden; text-overflow: ellipsis; }
 .item-btn { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .sub { color: var(--muted); font-size: 13.5px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub.washer { color: var(--primary); font-weight: 600; }
@@ -132,7 +133,7 @@ input:focus, select:focus { outline: none; border-color: var(--primary); box-sha
 .suggest button.done { opacity: .5; }
 
 .seg { display: flex; background: var(--surface-2); border-radius: 14px; padding: 4px; margin: 16px 0 12px; overflow-x: auto; }
-.seg button { flex: 1 0 auto; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; padding: 9px 12px; border-radius: 11px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.seg button { flex: 1 0 auto; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; padding: 9px 8px; border-radius: 11px; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 
 .fab { position: fixed; z-index: 7; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs) + 24px + env(safe-area-inset-bottom));
@@ -273,3 +274,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .check-row { cursor: pointer; }
 .check-row.on { background: var(--primary-soft, #e8f0fb); }
 .sel-box { width: 22px; height: 22px; margin-right: 4px; flex: none; }
+
+/* kişiye göre süzme */
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; margin: 4px 0 0; scrollbar-width: none; }
+.chip { flex: 0 0 auto; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600;
+  padding: 7px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.chip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.my-sum { margin: 10px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); font-weight: 700; font-size: 15px; }
