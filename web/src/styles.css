@@ -281,3 +281,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   padding: 7px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .chip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
 .my-sum { margin: 10px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); font-weight: 700; font-size: 15px; }
+
+/* iPhone: genel input genişliği (100%) onay kutularına uygulanmasın */
+input[type="checkbox"], input[type="radio"] { display: inline-block; width: 22px; height: 22px; min-width: 22px; margin: 0; padding: 0; flex: none; accent-color: var(--primary); }
+.item .plate, .item .pill, .item .btn { flex: none; }
+.check-row .main { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
