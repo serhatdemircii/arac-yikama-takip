@@ -119,11 +119,14 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const arrivedList = (vehicles ?? []).filter((v) => arrivedSet.has(v.plateNorm));
   const washedBy = (uid: string) => (visits ?? []).filter((x) => washerOf(x) === uid).length;
   const leftFor = (uid: string) => missingList.filter((v) => assignments.get(v.plateNorm)?.uid === uid).length;
-  const assignedTo = (uid: string) => [...assignments.values()].filter((w) => w.uid === uid).length;
-  const tally = (uid: string, you: boolean) => {
-    const a = assignedTo(uid); const w = washedBy(uid); const l = leftFor(uid);
-    if (you) return a > 0 ? `Size atanan ${a} araç · ${w} yıkadınız · ${l} kaldı` : `Bugün siz: ${w} araç yıkadınız`;
-    return a > 0 ? `${a} atanan · ${w} yıkadı · ${l} kaldı` : `${w} yıkadı`;
+  const assignedPlates = (uid: string) => [...assignments].filter(([, w]) => w.uid === uid).map(([p]) => p);
+  /** [atananların durumu, günün toplamı]: atanan araçlar ile kişinin o gün yıkadığı tüm araçlar ayrı gösterilir */
+  const tally = (uid: string, name: string | null): [string, string | null] => {
+    const plates = assignedPlates(uid); const a = plates.length;
+    const aw = plates.filter((p) => arrivedSet.has(p)).length; const w = washedBy(uid); const l = leftFor(uid);
+    const total = name ? `Bugün toplam ${w} araç yıkadı` : `Bugün toplam ${w} araç yıkadınız`;
+    if (a === 0) return [name ? `${name}: ${total.toLocaleLowerCase('tr')}` : total, null];
+    return [name ? `${name}: atanan ${a} araçtan ${aw} yıkandı · ${l} kaldı` : `Size atanan ${a} araç: ${aw} yıkandı · ${l} kaldı`, total];
   };
   const people = fullView
     ? staffWashers.filter((w) => w.active || washedBy(w.uid) > 0).map((w) => ({ uid: w.uid, label: w.name, name: w.name }))
@@ -132,7 +135,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const missingShown = picked ? missingList.filter((v) => assignments.get(v.plateNorm)?.uid === picked.uid) : missingList;
   const arrivedShown = picked ? arrivedList.filter((v) => { const x = visitBy.get(v.plateNorm); return !!x && washerOf(x) === picked.uid; }) : arrivedList;
   const shown = tab === 'missing' ? missingShown : tab === 'arrived' ? arrivedShown : inServiceList;
-  const mySum = !fullView && user ? tally(user.uid, true) : null;
+  const mySum = !fullView && user ? tally(user.uid, null) : null;
   const serviceDays = (v: Vehicle) => {
     const since = v.atServiceSince && v.atServiceSince <= date ? v.atServiceSince : v.atServicePeriods?.find((p) => date >= p.from && date <= p.to)?.from ?? date;
     const n = datesBetween(since, date).length - 1;
@@ -230,7 +233,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
           {admin && editable && store.assign && (
             <button className="btn block" style={{ marginBottom: 10 }} onClick={() => setAssigning(true)}>Araç ata</button>
           )}
-          {mySum && <div className="my-sum" role="status">{mySum}</div>}
+          {mySum && <div className="my-sum" role="status">{mySum[0]}{mySum[1] && <div className="my-sum-total">{mySum[1]}</div>}</div>}
           {people.length > 0 && (
             <div className="chips" aria-label="Kişiye göre süz">
               <button className={!picked ? 'chip on' : 'chip'} aria-pressed={!picked} onClick={() => setWho(null)}>Herkes</button>
@@ -241,7 +244,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
             </div>
           )}
           {picked && fullView && (
-            <div className="my-sum" role="status">{`${picked.name}: ${tally(picked.uid, false)}`}</div>
+            <div className="my-sum" role="status">{(() => { const [a, b] = tally(picked.uid, picked.name); return <>{a}{b && <div className="my-sum-total">{b}</div>}</>; })()}</div>
           )}
           <div className="seg">
             <button className={tab === 'missing' ? 'on' : ''} onClick={() => setTab('missing')}>Yıkanmayanlar ({missingShown.length})</button>
@@ -253,8 +256,8 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
           <div className="list">
             {grouped ? (
               <>
-                <h3 className="list-h">Bana atanan araçlar ({grouped.mine.length})</h3>
-                {grouped.mine.length === 0 && <div className="empty">Size atanan araçların hepsi yıkandı 🎉</div>}
+                <h3 className="list-h">Bana atanan araçlar ({grouped.mine.length} kaldı)</h3>
+                {grouped.mine.length === 0 && <div className="empty">{assignedPlates(user!.uid).length ? `Size atanan ${assignedPlates(user!.uid).length} aracın hepsi yıkandı 🎉` : 'Size bugün araç atanmadı.'}</div>}
                 {grouped.mine.sort((a, b) => a.plateNorm.localeCompare(b.plateNorm)).map(renderRow)}
                 {grouped.free.length > 0 && <h3 className="list-h">Atanmamış ({grouped.free.length})</h3>}
                 {grouped.free.sort((a, b) => a.plateNorm.localeCompare(b.plateNorm)).map(renderRow)}

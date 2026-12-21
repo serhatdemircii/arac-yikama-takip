@@ -23,7 +23,7 @@ describe('Kişiye göre süzme', () => {
     await store.assign!(DATE, [a.plateNorm, b.plateNorm, c.plateNorm], { uid: 'st-ali', name: 'Ali Kaya' });
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Ali Kaya (12)' }));
-    expect(screen.getByText('Ali Kaya: 3 atanan · 12 yıkadı · 3 kaldı')).toBeInTheDocument();
+    expect(screen.getByText('Ali Kaya: atanan 3 araçtan 0 yıkandı · 3 kaldı')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Yıkanmayanlar (3)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Yıkananlar (12)' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Herkes' }));
@@ -44,10 +44,10 @@ describe('Kişiye göre süzme', () => {
 
   it('personel kendi sayısını görür: kaç yıkadı, kaç kaldı', async () => {
     const store = await renderWithStore(<Today />, 'personel');
-    expect(await screen.findByText('Bugün siz: 12 araç yıkadınız')).toBeInTheDocument();
+    expect(await screen.findByText('Bugün toplam 12 araç yıkadınız')).toBeInTheDocument();
     const [a, b] = missing(store);
     await store.assign!(DATE, [a.plateNorm, b.plateNorm], { uid: 'demo-staff', name: 'Demo Personel' });
-    expect(await screen.findByText('Size atanan 2 araç · 12 yıkadınız · 2 kaldı')).toBeInTheDocument();
+    expect(await screen.findByText('Size atanan 2 araç: 0 yıkandı · 2 kaldı')).toBeInTheDocument();
   });
 
   it('personel atananı yıkadıkça kalan düşer (7 atanan, 5 yıkandı → 2 kaldı)', async () => {
@@ -56,8 +56,20 @@ describe('Kişiye göre süzme', () => {
     const me = { uid: 'demo-staff', name: 'Demo Personel' };
     await store.assign!(DATE, seven.map((v) => v.plateNorm), me);
     for (const v of seven.slice(0, 5)) await store.markArrived(DATE, v.plateNorm, me.uid, me, { km: 1, checks: [] });
-    expect(await screen.findByText('Size atanan 7 araç · 17 yıkadınız · 2 kaldı')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Bana atanan araçlar (2)' })).toBeInTheDocument();
+    expect(await screen.findByText('Size atanan 7 araç: 5 yıkandı · 2 kaldı')).toBeInTheDocument();
+    expect(screen.getByText('Bugün toplam 17 araç yıkadınız')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bana atanan araçlar (2 kaldı)' })).toBeInTheDocument();
+  });
+
+  it('atanan araç yıkanınca: 1 yıkandı · 0 kaldı ve kutlama mesajı', async () => {
+    const store = await renderWithStore(<Today />, 'personel');
+    const [a] = missing(store);
+    const me = { uid: 'demo-staff', name: 'Demo Personel' };
+    await store.assign!(DATE, [a.plateNorm], me);
+    await store.markArrived(DATE, a.plateNorm, me.uid, me, { km: 1, checks: [] });
+    expect(await screen.findByText('Size atanan 1 araç: 1 yıkandı · 0 kaldı')).toBeInTheDocument();
+    expect(screen.getByText('Bugün toplam 13 araç yıkadınız')).toBeInTheDocument();
+    expect(screen.getByText('Size atanan 1 aracın hepsi yıkandı 🎉')).toBeInTheDocument();
   });
 
   it('personel "Ben" seçince yalnız kendi yıkadıklarını görür', async () => {

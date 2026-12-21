@@ -44,12 +44,12 @@ describe('Günlük araç atama', () => {
     const [a, b, c] = missing(store);
     await store.assign!(DATE, [a.plateNorm, b.plateNorm], me);
     await store.assign!(DATE, [c.plateNorm], ali);
-    expect(await screen.findByRole('heading', { name: 'Bana atanan araçlar (2)' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Bana atanan araçlar (2 kaldı)' })).toBeInTheDocument();
     expect(screen.getByText(a.plate)).toBeInTheDocument();
     expect(screen.queryByText(c.plate)).toBeNull();
     expect(screen.getByRole('heading', { name: /^Atanmamış \(/ })).toBeInTheDocument();
     await store.markArrived(DATE, a.plateNorm, me.uid, me, { km: 1, checks: [] });
-    expect(await screen.findByRole('heading', { name: 'Bana atanan araçlar (1)' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Bana atanan araçlar (1 kaldı)' })).toBeInTheDocument();
   });
 
   it('yıkama günü girilmemiş araç da atanabilir; personel listesinde görünür', async () => {
@@ -57,7 +57,7 @@ describe('Günlük araç atama', () => {
     await store.saveVehicle({ plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'X', ownerPhone: '', note: '',
       washDays: [], active: true, createdDate: '2026-12-01', deactivatedDate: null });
     await store.assign!(DATE, ['06ZZ999'], me);
-    expect(await screen.findByRole('heading', { name: 'Bana atanan araçlar (1)' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Bana atanan araçlar (1 kaldı)' })).toBeInTheDocument();
     expect(screen.getByText('06 ZZ 999')).toBeInTheDocument();
   });
 
