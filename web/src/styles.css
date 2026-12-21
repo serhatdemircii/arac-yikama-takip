@@ -294,3 +294,4 @@ input[type="checkbox"], input[type="radio"] { display: inline-block; width: 22px
 .user-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
 .user-actions select { width: auto; margin-top: 0; padding: 7px 10px; font-size: 14px; }
 .my-sum-total { margin-top: 4px; font-size: 13px; font-weight: 600; opacity: .8; }
+.account-head b { font-size: 18px; color: var(--ink); }

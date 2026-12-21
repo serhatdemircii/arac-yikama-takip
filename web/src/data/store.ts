@@ -31,6 +31,8 @@ export interface DataStore {
   /** login: cep telefonu numarası ya da e-posta */
   signIn(login: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Giriş yapmış kişinin kendi şifresini değiştirir (mevcut şifre doğrulanır) */
+  changePassword?(current: string, next: string): Promise<void>;
 
   watchVehicles(cb: (vs: Vehicle[]) => void): Unsub;
   saveVehicle(v: Vehicle): Promise<void>;

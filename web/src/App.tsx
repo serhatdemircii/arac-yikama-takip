@@ -16,6 +16,7 @@ import { Icon } from './Icon';
 import { UpdateBanner } from './UpdateBanner';
 import { ConfirmProvider, useConfirm } from './Confirm';
 import { Setup } from './pages/Setup';
+import { AccountSheet } from './pages/AccountSheet';
 import { PinSheet } from './pages/PinSheet';
 import { holdLock, lockOnHide, releaseLock } from './lib/lockHold';
 import { useLocal, useLogo } from './data/StoreContext';
@@ -114,6 +115,7 @@ function Layout() {
   const store = useStore();
   const admin = user?.role === 'admin';
   const ask = useConfirm();
+  const [account, setAccount] = useState(false);
   const initials = (user?.name ?? '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toLocaleUpperCase('tr-TR');
   return (
     <div className="app">
@@ -124,10 +126,14 @@ function Layout() {
         <span className="spacer" />
         {store.kind === 'demo' && <span className="badge">DEMO</span>}
         {store.kind === 'local' ? <AdminLock admin={admin} /> : (
-          <button className="avatar" title={user?.name} aria-label={`${user?.name} — çıkış`}
-            onClick={async () => { if (await ask(`${user?.name} olarak giriş yaptınız. Çıkış yapılsın mı?`)) signOut(); }}>{initials}</button>
+          <button className="avatar" title={user?.name} aria-label={`${user?.name} — hesabım`}
+            onClick={() => setAccount(true)}>{initials}</button>
         )}
       </header>
+      {account && user && (
+        <AccountSheet onClose={() => setAccount(false)}
+          onSignOut={async () => { if (await ask(`${user.name} olarak giriş yaptınız. Çıkış yapılsın mı?`)) { setAccount(false); await signOut(); } }} />
+      )}
       <main className="content"><Outlet /></main>
       <nav className="tabs">
         <NavLink to="/" end><Icon name="check" /><span>Bugün</span></NavLink>

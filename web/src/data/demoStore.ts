@@ -144,6 +144,7 @@ export function createDemoStore(
       state.currentUid = u.uid; save();
     },
     async signOut() { state.currentUid = null; save(); },
+    async changePassword() { /* demoda şifre yok */ },
 
     watchVehicles: (cb) => watch(() => [...state.vehicles], cb),
     async saveVehicle(v) {

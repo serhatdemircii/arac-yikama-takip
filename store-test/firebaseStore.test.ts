@@ -60,6 +60,13 @@ describe('Firebase veri katmanı (kartsız)', () => {
     await expect(ali.changePhone!(me.uid, '05447778899')).rejects.toThrow();
     await boss.changePhone!(me.uid, '05447778899');
     expect((await boss.listUsers()).find((u) => u.uid === me.uid)?.pendingPhone).toBe('05447778899');
+    // şifre değiştirme: mevcut şifre yanlışsa reddedilir; doğruysa yeni şifreyle giriş yapılır
+    await expect(ali.changePassword!('yanlis99', 'yeni12345')).rejects.toThrow('Mevcut şifre yanlış.');
+    await ali.changePassword!('ali1234', 'yeni12345');
+    const ali2 = make();
+    await expect(ali2.signIn('ali@ornek.com', 'ali1234')).rejects.toThrow();
+    await ali2.signIn('ali@ornek.com', 'yeni12345');
+    expect((await whenUser(ali2, (u) => !!u))?.uid).toBe(me.uid);
     // günlük atama: yönetici atar, personel görür ama atayamaz
     await boss.assign!(today, ['34ABC123'], { uid: me.uid, name: me.name });
     const seen = await new Promise<Map<string, { uid: string }>>((r) => { const off = ali.watchAssignments!(today, (m) => { if (m.size) { queueMicrotask(() => off()); r(m); } }); });

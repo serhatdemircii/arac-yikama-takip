@@ -1,7 +1,7 @@
 import { deleteApp, initializeApp, type FirebaseOptions } from 'firebase/app';
 import {
   connectAuthEmulator, createUserWithEmailAndPassword, getAuth, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence,
-  onAuthStateChanged, signInWithEmailAndPassword, signOut, type Auth,
+  EmailAuthProvider, onAuthStateChanged, reauthenticateWithCredential, signInWithEmailAndPassword, signOut, updatePassword, type Auth,
 } from 'firebase/auth';
 import {
   arrayRemove, arrayUnion, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getDoc, getDocs, getFirestore, initializeFirestore, onSnapshot,
@@ -121,6 +121,23 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
       if (!id) throw new Error('Telefon numarası geçersiz.');
       try { await signInWithEmailAndPassword(auth, id, password); }
       catch { throw new Error(login.includes('@') ? 'E-posta veya şifre hatalı.' : 'Telefon numarası veya şifre hatalı.'); }
+    },
+    async changePassword(current, next) {
+      const u = auth.currentUser;
+      if (!u?.email) throw new Error('Oturum bulunamadı. Çıkış yapıp yeniden girin.');
+      try {
+        await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, current));
+      } catch (e) {
+        const code = (e as { code?: string }).code ?? '';
+        if (code === 'auth/too-many-requests') throw new Error('Çok fazla deneme yapıldı. Biraz sonra tekrar deneyin.');
+        if (code === 'auth/network-request-failed') throw new Error('İnternet bağlantısı yok.');
+        throw new Error('Mevcut şifre yanlış.');
+      }
+      try { await updatePassword(u, next); }
+      catch (e) {
+        if ((e as { code?: string }).code === 'auth/weak-password') throw new Error('Yeni şifre çok zayıf; en az 6 karakter olmalı.');
+        throw new Error('Şifre değiştirilemedi. Tekrar deneyin.');
+      }
     },
     async signOut() {
       // bu cihazın jetonu çıkış yapan kullanıcıdan kaldırılır; sonra giren kişi onun bildirimlerini almaz
