@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { istanbulDate, dayKeyOf, weekdayOf, isExpected, expectedVehicles, datesBetween, reactivate } from '../src/schedule';
+import { istanbulDate, dayKeyOf, weekdayOf, isExpected, expectedVehicles, datesBetween, reactivate, isInService, sendToService, returnFromService } from '../src/schedule';
 import type { Vehicle } from '../src/types';
 
 const v: Vehicle = {
@@ -16,10 +16,13 @@ it('dayKeyOf', () => expect(dayKeyOf('2026-12-22')).toBe(20261222));
 it('weekdayOf: 2026-12-22 Salı', () => expect(weekdayOf('2026-12-22')).toBe(2));
 
 describe('isExpected', () => {
-  it('yıkama gününde beklenir', () => expect(isExpected(v, '2026-12-22')).toBe(true));
-  it('başka günde beklenmez', () => expect(isExpected(v, '2026-12-23')).toBe(false));
-  it('eklendikten sonraki yıkama gününde beklenir', () => expect(isExpected({ ...v, createdDate: '2026-12-23' }, '2026-12-29')).toBe(true));
-  it('eklendiği günden önceki yıkama gününde beklenmez', () =>
+  it('her gün beklenir (yıkama günü dikkate alınmaz)', () => {
+    expect(isExpected(v, '2026-12-22')).toBe(true);
+    expect(isExpected(v, '2026-12-23')).toBe(true);
+    expect(isExpected({ ...v, washDays: [] }, '2026-12-24')).toBe(true);
+  });
+  it('eklendiği gün beklenir', () => expect(isExpected({ ...v, createdDate: '2026-12-23' }, '2026-12-23')).toBe(true));
+  it('eklendiği günden önce beklenmez', () =>
     expect(isExpected({ ...v, createdDate: '2026-12-23' }, '2026-12-22')).toBe(false));
   it('pasife alındığı gün ve sonrası beklenmez', () =>
     expect(isExpected({ ...v, active: false, deactivatedDate: '2026-12-22' }, '2026-12-22')).toBe(false));
@@ -29,7 +32,7 @@ describe('isExpected', () => {
 
 describe('expectedVehicles', () => {
   it('tatilde kimse beklenmez', () => expect(expectedVehicles([v], { date: '2026-12-22', holiday: true })).toEqual([]));
-  it('normal günde yıkama günü olanlar', () => expect(expectedVehicles([v], { date: '2026-12-22', holiday: false })).toEqual([v]));
+  it('normal günde aktif araçlar', () => expect(expectedVehicles([v], { date: '2026-12-22', holiday: false })).toEqual([v]));
 });
 
 it('datesBetween yıl geçişinde iki uç dahil', () =>
@@ -52,4 +55,32 @@ it('reactivate: pasif dönemi kaydeder', () => {
   const on = reactivate(off, '2026-12-22');
   expect(on).toMatchObject({ active: true, deactivatedDate: null, inactivePeriods: [{ from: '2026-12-08', to: '2026-12-21' }] });
   expect(isExpected(on, '2026-12-15')).toBe(false);
+});
+
+describe('serviste', () => {
+  const inSvc = sendToService(v, '2026-12-20');
+  it('servise gönderilen araç o gün ve sonrasında beklenmez', () => {
+    expect(inSvc.atServiceSince).toBe('2026-12-20');
+    expect(isExpected(inSvc, '2026-12-20')).toBe(false);
+    expect(isExpected(inSvc, '2026-12-25')).toBe(false);
+    expect(isInService(inSvc, '2026-12-25')).toBe(true);
+  });
+  it('servise gitmeden önceki günlerde beklenir', () => {
+    expect(isExpected(inSvc, '2026-12-19')).toBe(true);
+    expect(isInService(inSvc, '2026-12-19')).toBe(false);
+  });
+  it('servisten dönen araç bugünden itibaren beklenir, servis dönemi saklanır', () => {
+    const back = returnFromService(inSvc, '2026-12-22');
+    expect(back.atServiceSince).toBeUndefined();
+    expect(back.atServicePeriods).toEqual([{ from: '2026-12-20', to: '2026-12-21' }]);
+    expect(isExpected(back, '2026-12-21')).toBe(false);
+    expect(isInService(back, '2026-12-21')).toBe(true);
+    expect(isExpected(back, '2026-12-22')).toBe(true);
+    expect(isExpected(back, '2026-12-19')).toBe(true);
+  });
+  it('aynı gün dönen araç için boş dönem eklenmez', () => {
+    const back = returnFromService(sendToService(v, '2026-12-22'), '2026-12-22');
+    expect(back.atServicePeriods ?? []).toEqual([]);
+    expect(isExpected(back, '2026-12-22')).toBe(true);
+  });
 });

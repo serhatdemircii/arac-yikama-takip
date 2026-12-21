@@ -115,7 +115,7 @@ input:focus, select:focus { outline: none; border-color: var(--primary); box-sha
 .hero .stat { display: flex; align-items: baseline; gap: 8px; }
 .hero .stat b { font-size: 30px; letter-spacing: -.02em; line-height: 1; }
 .hero .stat span { color: var(--muted); font-size: 14px; font-weight: 600; }
-.hero .stat.g b { color: var(--green); } .hero .stat.r b { color: var(--red); }
+.hero .stat.g b { color: var(--green); } .hero .stat.r b { color: var(--red); } .hero .stat.s b { color: var(--amber); }
 .ring-track { stroke: var(--red-soft); }
 .ring-fill { stroke: var(--green); transition: stroke-dashoffset .5s ease; }
 .ring-text { font-size: 26px; font-weight: 800; fill: var(--ink); letter-spacing: -.02em; }

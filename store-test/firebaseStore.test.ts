@@ -71,6 +71,14 @@ describe('Firebase veri katmanı (kartsız)', () => {
       active: true, createdDate: today, deactivatedDate: null, addedBy: me.uid, addedByName: me.name, addedNotified: false };
     await ali.saveVehicle(yeni);
     await expect(ali.saveVehicle({ ...yeni, ownerName: 'Değişti' })).rejects.toThrow();
+    // serviste: yalnız yönetici işaretler; servisten dönünce alan kalkar, dönem saklanır
+    const base = { plateNorm: '34ABC123', plate: '34 ABC 123', ownerName: 'A', ownerPhone: '', note: '', washDays: [] as Vehicle['washDays'], active: true, createdDate: today, deactivatedDate: null };
+    await expect(ali.saveVehicle({ ...base, atServiceSince: today })).rejects.toThrow();
+    await boss.saveVehicle({ ...base, atServiceSince: today });
+    const { atServiceSince: _s, ...back } = { ...base, atServiceSince: today };
+    await boss.saveVehicle({ ...back, atServicePeriods: [] });
+    const after = await new Promise<Vehicle>((r) => { const off = boss.watchVehicles((vs) => { const v = vs.find((x) => x.plateNorm === '34ABC123'); if (v && !('atServiceSince' in v)) { queueMicrotask(() => off()); r(v); } }); });
+    expect(after.atServicePeriods).toEqual([]);
     // silme: yalnız yönetici (toplu)
     await expect(ali.deleteVehicles(['06AB1234'])).rejects.toThrow();
     await boss.deleteVehicles(['06AB1234', '34ABC123']);

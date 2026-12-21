@@ -52,7 +52,7 @@ describe('Günlük araç atama', () => {
     expect(await screen.findByRole('heading', { name: 'Bana atanan araçlar (1)' })).toBeInTheDocument();
   });
 
-  it('günü belirsiz araç da atanabilir; personel listesinde görünür', async () => {
+  it('yıkama günü girilmemiş araç da atanabilir; personel listesinde görünür', async () => {
     const store = await renderWithStore(<Today />, 'personel');
     await store.saveVehicle({ plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'X', ownerPhone: '', note: '',
       washDays: [], active: true, createdDate: '2026-12-01', deactivatedDate: null });
@@ -61,14 +61,14 @@ describe('Günlük araç atama', () => {
     expect(screen.getByText('06 ZZ 999')).toBeInTheDocument();
   });
 
-  it('yönetici atama ekranında günü belirsiz araçları da görür', async () => {
+  it('yönetici atama ekranında yıkama günü girilmemiş araçları da görür', async () => {
     const store = await renderWithStore(<Today />, 'yetkili');
     await store.saveVehicle({ plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'X', ownerPhone: '', note: '',
       washDays: [], active: true, createdDate: '2026-12-01', deactivatedDate: null });
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Araç ata' }));
     const dialog = await screen.findByRole('dialog', { name: 'Araç ata' });
     expect(within(dialog).getByRole('checkbox', { name: /06 ZZ 999/ })).toBeInTheDocument();
-    expect(within(dialog).getByText('günü belirsiz')).toBeInTheDocument();
+    expect(within(dialog).queryByText('günü belirsiz')).toBeNull();
   });
 
   it('hiç atama yoksa personel bütün araçları eskisi gibi görür', async () => {

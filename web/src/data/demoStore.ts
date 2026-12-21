@@ -75,7 +75,6 @@ function seed(now: Date): DemoState {
   const visits: DemoState['visits'] = [];
   for (let d = created; d < today; d = addDays(d, 1)) {
     for (const v of vehicles) {
-      if (!v.washDays.includes(weekdayOf(d))) continue;
       if (r() < reliability.get(v.plateNorm)!) {
         const w = STAFF[Math.floor(r() * r() * STAFF.length)]; // bazı personel daha çok yıkar
         const hh = String(8 + Math.floor(r() * 9)).padStart(2, '0');

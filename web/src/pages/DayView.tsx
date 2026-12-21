@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { expectedVehicles, formatPlate, isExpected, normalizePlate, summarizeDay } from '@ayt/shared';
+import { datesBetween, expectedVehicles, formatPlate, isActiveOn, isExpected, isInService, normalizePlate, returnFromService, sendToService, summarizeDay } from '@ayt/shared';
 import type { Vehicle } from '@ayt/shared';
 import { useAuth } from '../auth/AuthProvider';
 import { useAssignments, useDay, useLocal, useStore, useVehicles, useVisits, useWashers } from '../data/StoreContext';
@@ -26,7 +26,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const visits = useVisits(date);
   const day = useDay(date);
   const [q, setQ] = useState('');
-  const [tab, setTab] = useState<'missing' | 'arrived'>('missing');
+  const [tab, setTab] = useState<'missing' | 'arrived' | 'service'>('missing');
   const [msg, setMsg] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const ask = useConfirm();
@@ -47,19 +47,18 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
     : user ? { uid: user.uid, name: user.name } : null;
 
   const expected = useMemo(() => (vehicles ? expectedVehicles(vehicles, day) : []), [vehicles, day]);
-  // günü belirsiz araçlar (yıkama günü seçilmemiş): atanırsa o günün listesine girer, her gün yıkanabilir
-  const flexible = useMemo(() => (vehicles ?? []).filter((v) => v.active && v.washDays.length === 0), [vehicles]);
+  // serviste olanlar: o gün beklenmez, ayrı sekmede görünür
+  const inServiceList = useMemo(() => (vehicles ?? []).filter((v) => isActiveOn(v, date) && isInService(v, date)), [vehicles, date]);
   const arrivedSet = useMemo(() => new Set((visits ?? []).map((v) => v.plateNorm)), [visits]);
   const summary = vehicles && visits ? summarizeDay(vehicles, day, visits) : null;
 
   const qn = normalizePlate(q);
   const suggestions = useMemo(() => {
     if (qn.length < 2) return [];
-    const pool = [...expected, ...flexible];
-    const starts = pool.filter((v) => v.plateNorm.startsWith(qn));
-    const contains = pool.filter((v) => !v.plateNorm.startsWith(qn) && v.plateNorm.includes(qn));
+    const starts = expected.filter((v) => v.plateNorm.startsWith(qn));
+    const contains = expected.filter((v) => !v.plateNorm.startsWith(qn) && v.plateNorm.includes(qn));
     return [...starts, ...contains].slice(0, 5);
-  }, [expected, flexible, qn]);
+  }, [expected, qn]);
 
   async function mark(v: Vehicle) {
     if (!user) return;
@@ -92,20 +91,35 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    const exact = expected.find((v) => v.plateNorm === qn) ?? flexible.find((v) => v.plateNorm === qn)
-      ?? (suggestions.length === 1 ? suggestions[0] : undefined);
+    const exact = expected.find((v) => v.plateNorm === qn) ?? (suggestions.length === 1 ? suggestions[0] : undefined);
     if (exact) return void mark(exact);
     const known = vehicles?.find((v) => v.plateNorm === qn);
-    if (known && !isExpected(known, date)) setMsg({ kind: 'warn', text: isToday ? 'Bu aracın bugün yıkama günü değil.' : 'Bu aracın bu tarihte yıkama günü değil.' });
+    if (known && isActiveOn(known, date) && isInService(known, date)) setMsg({ kind: 'warn', text: 'Bu araç serviste.' });
+    else if (known && !isExpected(known, date)) setMsg({ kind: 'warn', text: isToday ? 'Bu araç pasif.' : 'Bu araç bu tarihte pasifti.' });
     else if (known && day.holiday) setMsg({ kind: 'warn', text: 'Bu gün tatil olarak işaretli.' });
     else if (!known && qn.length >= 5) setMsg({ kind: 'warn', text: 'Bu plaka kayıtlı değil.' });
   }
 
+  async function toService(v: Vehicle, back: boolean) {
+    if (!back && !(await ask(`${v.plate} servise gönderilsin mi? Servisten dönene kadar yıkama listesinde görünmez.`))) return;
+    try {
+      await store.saveVehicle(back ? returnFromService(v, date) : sendToService(v, date));
+      setMsg({ kind: 'ok', text: back ? `${v.plate} servisten döndü.` : `${v.plate} serviste olarak işaretlendi.` });
+    } catch {
+      setMsg({ kind: 'warn', text: `${v.plate} için değişiklik kaydedilemedi.` });
+    }
+  }
+
   if (!summary) return <p className="muted center">Yükleniyor…</p>;
-  const missingList = [...expected, ...flexible.filter((v) => assignments.has(v.plateNorm))].filter((v) => !arrivedSet.has(v.plateNorm));
-  // yıkananlar: o gün kaydı olan her araç (günü belirsiz ya da gün dışı yıkananlar dahil)
+  const missingList = expected.filter((v) => !arrivedSet.has(v.plateNorm));
+  // yıkananlar: o gün kaydı olan her araç
   const arrivedList = (vehicles ?? []).filter((v) => arrivedSet.has(v.plateNorm));
-  const shown = tab === 'missing' ? missingList : arrivedList;
+  const shown = tab === 'missing' ? missingList : tab === 'arrived' ? arrivedList : inServiceList;
+  const serviceDays = (v: Vehicle) => {
+    const since = v.atServiceSince && v.atServiceSince <= date ? v.atServiceSince : v.atServicePeriods?.find((p) => date >= p.from && date <= p.to)?.from ?? date;
+    const n = datesBetween(since, date).length - 1;
+    return n === 0 ? (isToday ? 'Bugün servise gitti' : 'Bu gün servise gitti') : `${n} gündür serviste`;
+  };
   // personel: atama yapıldıysa yalnız kendine atananlar ve atanmamışlar (yıkandıkça düşer)
   const grouped = !fullView && tab === 'missing' && assignments.size > 0 && user
     ? { mine: missingList.filter((v) => assignments.get(v.plateNorm)?.uid === user.uid), free: missingList.filter((v) => !assignments.has(v.plateNorm)) }
@@ -116,6 +130,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
                 <span className="plate">{formatPlate(v.plateNorm)}</span>
                 <div className="main">
                   <div className="sub" style={{ marginTop: 0 }}>{v.ownerName || '—'}</div>
+                  {tab === 'service' && <div className="sub">{serviceDays(v)}</div>}
                   {admin && tab === 'missing' && assignments.get(v.plateNorm) && <div className="sub washer">→ {assignments.get(v.plateNorm)!.name}</div>}
                   {tab === 'arrived' && visitBy.get(v.plateNorm) && (() => {
                     const vis = visitBy.get(v.plateNorm)!;
@@ -133,7 +148,13 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
                 {tab === 'missing' && fullView && v.ownerPhone && (
                   <a className="btn small" href={`tel:${v.ownerPhone}`} aria-label={`${v.ownerName} ara`}><Icon name="phone" size={16} /></a>
                 )}
+                {admin && editable && isToday && tab === 'missing' && (
+                  <button className="btn small" onClick={() => toService(v, false)} aria-label={`${v.plate} servise gönder`} title="Servise gönder"><Icon name="wrench" size={16} /></button>
+                )}
                 {editable && tab === 'missing' && <button className="btn small primary" onClick={() => mark(v)}>Yıkandı</button>}
+                {admin && editable && isToday && tab === 'service' && v.atServiceSince && (
+                  <button className="btn small primary" onClick={() => toService(v, true)} aria-label={`${v.plate} servisten döndü`}>Servisten döndü</button>
+                )}
                 {admin && tab === 'arrived' && visitBy.get(v.plateNorm)?.hasPhoto && store.loadPhoto && (
                   <button className="btn small" onClick={() => setViewing(v)} aria-label={`${v.plate} fotoğrafı`}><Icon name="camera" size={16} /></button>
                 )}
@@ -157,6 +178,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
             <div className="sr-only">{`${summary.arrived} / ${summary.expected} yıkandı`}</div>
             <div className="stat g" aria-hidden="true"><b>{summary.arrived}</b><span>yıkandı</span></div>
             <div className="stat r" aria-hidden="true"><b>{summary.expected - summary.arrived}</b><span>yıkanmadı</span></div>
+            {summary.inService > 0 && <div className="stat s"><b aria-hidden="true">{summary.inService}</b><span aria-hidden="true">serviste</span><span className="sr-only">{`${summary.inService} serviste`}</span></div>}
             <div className="muted" aria-hidden="true">{summary.expected} araç bekleniyor</div>
           </div>
         </div>
@@ -193,6 +215,9 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
           <div className="seg">
             <button className={tab === 'missing' ? 'on' : ''} onClick={() => setTab('missing')}>Yıkanmayanlar ({missingList.length})</button>
             <button className={tab === 'arrived' ? 'on' : ''} onClick={() => setTab('arrived')}>Yıkananlar ({arrivedList.length})</button>
+            {fullView && inServiceList.length > 0 && (
+              <button className={tab === 'service' ? 'on' : ''} onClick={() => setTab('service')}>Serviste ({inServiceList.length})</button>
+            )}
           </div>
           <div className="list">
             {grouped ? (
@@ -205,13 +230,13 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
               </>
             ) : shown.sort((a, b) => a.plateNorm.localeCompare(b.plateNorm)).map(renderRow)}
             {shown.length === 0 && (
-              <div className="empty">{tab === 'missing' ? (summary.expected ? 'Tüm araçlar yıkandı 🎉' : 'Bu gün yıkama günü olan araç yok.') : 'Henüz yıkanan yok.'}</div>
+              <div className="empty">{tab === 'missing' ? (summary.expected ? 'Tüm araçlar yıkandı 🎉' : 'Bu gün beklenen araç yok.') : tab === 'arrived' ? 'Henüz yıkanan yok.' : 'Serviste araç yok.'}</div>
             )}
           </div>
         </>
       )}
       {editable && !day.holiday && <CameraButton onPhoto={setPhoto} />}
-      {assigning && <AssignSheet date={date} vehicles={[...missingList, ...flexible.filter((v) => !arrivedSet.has(v.plateNorm) && !assignments.has(v.plateNorm))]} onClose={() => setAssigning(false)} />}
+      {assigning && <AssignSheet date={date} vehicles={missingList} onClose={() => setAssigning(false)} />}
       {viewing && <PhotoView date={date} vehicle={viewing} onClose={() => setViewing(null)} />}
       {photo && vehicles && (
         <ScanSheet photo={photo} date={date} isToday={isToday} expected={expected} vehicles={vehicles} arrived={arrivedSet}

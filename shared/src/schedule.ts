@@ -35,11 +35,34 @@ export function addDays(date: string, n: number): string {
 }
 
 export function isExpected(v: Vehicle, date: string): boolean {
+  return isActiveOn(v, date) && !isInService(v, date);
+}
+
+/** O gün kayıtlı ve aktif mi (serviste olup olmadığına bakmaz) */
+export function isActiveOn(v: Vehicle, date: string): boolean {
   if (date < v.createdDate) return false;
   if (v.deactivatedDate !== null && date >= v.deactivatedDate) return false;
   if (!v.active && v.deactivatedDate === null) return false;
-  if (v.inactivePeriods?.some((p) => date >= p.from && date <= p.to)) return false;
-  return v.washDays.includes(weekdayOf(date));
+  return !v.inactivePeriods?.some((p) => date >= p.from && date <= p.to);
+}
+
+/** O gün serviste mi (şu an serviste ya da geçmiş bir servis döneminde) */
+export function isInService(v: Vehicle, date: string): boolean {
+  if (v.atServiceSince && date >= v.atServiceSince) return true;
+  return v.atServicePeriods?.some((p) => date >= p.from && date <= p.to) ?? false;
+}
+
+/** Aracı bugünden itibaren serviste işaretler. */
+export function sendToService(v: Vehicle, today: string): Vehicle {
+  return { ...v, atServiceSince: today };
+}
+
+/** Servisten döner: bugünden itibaren yeniden beklenir, servis dönemi saklanır. */
+export function returnFromService(v: Vehicle, today: string): Vehicle {
+  const { atServiceSince: since, ...rest } = v;
+  const periods = [...(v.atServicePeriods ?? [])];
+  if (since && since < today) periods.push({ from: since, to: addDays(today, -1) });
+  return { ...rest, atServicePeriods: periods };
 }
 
 export function expectedVehicles(vehicles: Vehicle[], day: DayInfo): Vehicle[] {

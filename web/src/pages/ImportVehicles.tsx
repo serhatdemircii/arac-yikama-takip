@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { parseVehicleRows, WEEKDAY_SHORT } from '@ayt/shared';
+import { parseVehicleRows } from '@ayt/shared';
 import type { Vehicle } from '@ayt/shared';
 import { downloadXlsx, readRows, TEMPLATE } from '../lib/exportXlsx';
 import { Icon } from '../Icon';
@@ -33,7 +33,7 @@ export function ImportVehicles({ vehicles, today, onImport, onClose }: Props) {
 
   return (
     <div>
-      <p className="muted">Sütunlar: <b>Plaka, Sahibi, Telefon, Yıkama Günü, Not</b>. Birden fazla gün virgülle yazılabilir (ör. "Salı, Cuma").</p>
+      <p className="muted">Sütunlar: <b>Plaka, Sahibi (ya da Kullanıcı İsmi), Telefon, Not</b>. Yalnız plaka zorunludur.</p>
       <button className="btn small" onClick={() => (IS_EMBED ? setError(EMBED_BLOCKED) : downloadXlsx('arac-sablonu.xlsx', { Araçlar: TEMPLATE }))}>
         <Icon name="download" size={16} /> Şablonu indir
       </button>
@@ -53,7 +53,7 @@ export function ImportVehicles({ vehicles, today, onImport, onClose }: Props) {
             {result.vehicles.map((v) => (
               <div className="item" key={v.plateNorm}>
                 <span className="plate">{v.plate}</span>
-                <div className="main"><div className="sub">{v.ownerName || '—'} · {v.washDays.length ? v.washDays.map((d) => WEEKDAY_SHORT[d]).join(', ') : 'Günü belirsiz'}</div></div>
+                <div className="main"><div className="sub">{v.ownerName || '—'}</div></div>
               </div>
             ))}
             {result.vehicles.length === 0 && <div className="empty">Eklenecek araç yok.</div>}

@@ -11,7 +11,7 @@ beforeEach(async () => {
   await db.doc('users/staff1').set({ name: 'P', role: 'staff', fcmTokens: ['tokS'] });
   await db.doc('vehicles/34A11').set(vehicle('34A11', [2]));
   await db.doc('vehicles/34A22').set(vehicle('34A22', [2]));
-  await db.doc('vehicles/34A33').set(vehicle('34A33', [3]));
+  await db.doc('vehicles/34A33').set({ ...vehicle('34A33', [3]), atServiceSince: '2026-12-20' });
   await db.doc('visits/2026-12-22_34A11').set(visit('2026-12-22', '34A11'));
 });
 
@@ -26,11 +26,11 @@ describe('runEndOfDay', () => {
     const m = fakeMessenger();
     expect(await runEndOfDay(db, m, at('18:00'))).toBe('sent');
     const day = (await db.doc('days/2026-12-22').get()).data()!;
-    expect(day.summary).toEqual({ date: '2026-12-22', expected: 2, arrived: 1, missing: ['34A22'], holiday: false });
+    expect(day.summary).toEqual({ date: '2026-12-22', expected: 2, arrived: 1, missing: ['34A22'], holiday: false, inService: 1 });
     expect(day.notifiedAt).toBeDefined();
     expect(m.calls).toHaveLength(1);
     expect(m.calls[0].tokens.sort()).toEqual(['bad', 'tokA']);
-    expect(m.calls[0].notification).toEqual({ title: 'Yıkama günü özeti', body: 'Bugün 1 araç yıkanmadı (1/2 yıkandı).' });
+    expect(m.calls[0].notification).toEqual({ title: 'Günlük yıkama özeti', body: 'Bugün 1 araç yıkanmadı (1/2 yıkandı). 1 araç serviste.' });
     expect(m.calls[0].data).toEqual({ url: '/gun/2026-12-22' });
   });
 
@@ -45,7 +45,7 @@ describe('runEndOfDay', () => {
     await db.doc('visits/2026-12-22_34A22').set(visit('2026-12-22', '34A22'));
     const m = fakeMessenger();
     await runEndOfDay(db, m, at('18:00'));
-    expect(m.calls[0].notification?.body).toBe('Bugün tüm araçlar yıkandı (2/2).');
+    expect(m.calls[0].notification?.body).toBe('Bugün tüm araçlar yıkandı (2/2). 1 araç serviste.');
   });
 
   it('tatilde özet yazılır, mesaj gitmez', async () => {

@@ -64,7 +64,7 @@ export async function readRows(file: File): Promise<Record<string, unknown>[]> {
 }
 
 export const TEMPLATE: Sheet = [
-  ['Plaka', 'Sahibi', 'Telefon', 'Yıkama Günü', 'Not'],
-  ['34 ABC 123', 'Ahmet Yılmaz', '05321234567', 'Salı', ''],
-  ['06 A 1234', 'Ayşe Kaya', '05331234567', 'Salı, Cuma', 'Servis aracı'],
+  ['Plaka', 'Sahibi', 'Telefon', 'Not'],
+  ['34 ABC 123', 'Ahmet Yılmaz', '05321234567', ''],
+  ['06 A 1234', 'Ayşe Kaya', '05331234567', 'Servis aracı'],
 ];

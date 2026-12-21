@@ -55,7 +55,6 @@ export function AssignSheet({ date, vehicles, onClose }: { date: string; vehicle
               <input type="checkbox" checked={picked.has(v.plateNorm)} onChange={() => toggle(v.plateNorm)} aria-label={`${v.plate} ${w ? `(${w.name})` : ''}`.trim()} />
               <span className="plate">{v.plate}</span>
               <span className="main sub" style={{ marginTop: 0 }}>{v.ownerName}</span>
-              {v.washDays.length === 0 && <span className="pill gray">günü belirsiz</span>}
               <span className={`pill ${w ? 'blue' : 'gray'}`}>{w ? w.name : 'atanmamış'}</span>
             </label>
           );

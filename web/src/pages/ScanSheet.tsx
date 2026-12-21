@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { extractPlates, formatPlate, isExpected, isValidPlate, matchPlate, normalizePlate, weekdayOf } from '@ayt/shared';
-import type { Vehicle, Weekday } from '@ayt/shared';
-import { DayPicker } from './VehicleForm';
+import { extractPlates, formatPlate, isActiveOn, isExpected, isInService, isValidPlate, matchPlate, normalizePlate } from '@ayt/shared';
+import type { Vehicle } from '@ayt/shared';
 import { useLocal, useStore, useWashers } from '../data/StoreContext';
 import { useAuth } from '../auth/AuthProvider';
 import type { WasherRef } from '../data/store';
@@ -98,8 +97,8 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
   }
 
   function verdict(v: Vehicle) {
-    // günü belirsiz araç (yıkama günü seçilmemiş) her gün yıkanabilir
-    if (v.washDays.length > 0 && !isExpected(v, date)) return <p className="notice">{isToday ? 'Bu aracın bugün yıkama günü değil.' : 'Bu aracın bu tarihte yıkama günü değil.'}</p>;
+    if (isActiveOn(v, date) && isInService(v, date)) return <p className="notice">Bu araç serviste.</p>;
+    if (!isExpected(v, date)) return <p className="notice">{isToday ? 'Bu araç pasif.' : 'Bu araç bu tarihte pasifti.'}</p>;
     if (arrived.has(v.plateNorm)) return <p className="ok-notice">Bu araç zaten işaretli.</p>;
     return <button className="btn primary block big" disabled={busy} onClick={() => mark(v)}>Kontrole geç</button>;
   }
@@ -170,12 +169,11 @@ export function ScanSheet({ photo, date, isToday, expected, vehicles, arrived, o
   );
 }
 
-/** Okuma ekranından hızlı araç kaydı: plaka, sahibi, yıkama günü (bugün seçili) */
+/** Okuma ekranından hızlı araç kaydı: plaka, sahibi, telefon */
 function QuickAdd({ plateNorm, date, vehicles, onSave }: { plateNorm: string; date: string; vehicles: Vehicle[]; onSave: (v: Vehicle) => Promise<void> }) {
   const [plate, setPlate] = useState(formatPlate(plateNorm));
   const [ownerName, setOwnerName] = useState('');
   const [ownerPhone, setOwnerPhone] = useState('');
-  const [washDays, setWashDays] = useState<Weekday[]>([weekdayOf(date)]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -187,7 +185,7 @@ function QuickAdd({ plateNorm, date, vehicles, onSave }: { plateNorm: string; da
     setBusy(true);
     try {
       await onSave({ plateNorm: norm, plate: formatPlate(norm), ownerName: ownerName.trim(), ownerPhone: ownerPhone.trim(),
-        washDays, note: '', active: true, createdDate: date, deactivatedDate: null });
+        washDays: [], note: '', active: true, createdDate: date, deactivatedDate: null });
     } catch {
       setError('Kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.');
       setBusy(false);
@@ -199,8 +197,6 @@ function QuickAdd({ plateNorm, date, vehicles, onSave }: { plateNorm: string; da
       <label>Plaka<input value={plate} onChange={(e) => { setPlate(e.target.value); setError(''); }} autoCapitalize="characters" autoComplete="off" /></label>
       <label>Sahibi / sorumlusu<input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} /></label>
       <label>Telefon<input type="tel" value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} placeholder="05xx xxx xx xx" /></label>
-      <div className="muted" style={{ marginTop: 10 }}>Yıkama günü</div>
-      <DayPicker value={washDays} onChange={(d) => { setWashDays(d); setError(''); }} />
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary block" disabled={busy}>Kaydet ve kontrole geç</button>
     </form>

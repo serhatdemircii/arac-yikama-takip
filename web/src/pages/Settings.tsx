@@ -171,7 +171,7 @@ export function Settings() {
       {notice && (
         <div className="push-card" role="status" onClick={() => setNotice('')}>
           <div className="push-app"><Icon name="drop" size={14} /> Vakıf Katılım Yıkama Takip · şimdi</div>
-          <b>Yıkama günü özeti</b>
+          <b>Günlük yıkama özeti</b>
           <div>{notice}</div>
           <div className="push-hint">Gerçek uygulamada bu bildirim yetkilinin telefonuna gelir; dokununca yıkanmayanlar listesi açılır.</div>
         </div>

@@ -5,6 +5,10 @@ export interface Vehicle {
   createdDate: string; deactivatedDate: string | null;
   /** Daha önce pasif kalıp yeniden aktif edildiği dönemler (iki uç dahil) */
   inactivePeriods?: { from: string; to: string }[];
+  /** Serviste ise servise gittiği gün (o gün ve sonrası beklenmez) */
+  atServiceSince?: string;
+  /** Daha önce serviste kaldığı dönemler (iki uç dahil) */
+  atServicePeriods?: { from: string; to: string }[];
   /** Son bakımın yapıldığı km (yoksa bakım takibi yok) */
   lastServiceKm?: number;
   /** Bu araca özel bakım aralığı (yoksa ayarlardaki ortak aralık) */
@@ -31,7 +35,7 @@ export interface WasherStat {
   busiestDate: string | null; busiestCount: number;
 }
 export interface DayInfo { date: string; holiday: boolean; }
-export interface DaySummary { date: string; expected: number; arrived: number; missing: string[]; holiday: boolean; }
+export interface DaySummary { date: string; expected: number; arrived: number; missing: string[]; holiday: boolean; inService: number; }
 export interface VehicleStat {
   plateNorm: string; plate: string; ownerName: string;
   expected: number; arrived: number; missed: number; rate: number;

@@ -5,6 +5,10 @@ import type { Vehicle } from '@ayt/shared';
 import { Vehicles } from './Vehicles';
 import { renderWithStore } from '../test-utils';
 
+function firstValue<T>(watch: (cb: (v: T) => void) => () => void): T {
+  let got!: T; watch((v) => { got = v; })(); return got;
+}
+
 it('araç listesinde son km görünür', async () => {
   const store = await renderWithStore(<Vehicles />, 'yetkili');
   let vs: Vehicle[] = [];
@@ -49,11 +53,29 @@ it('personelin eklediği araçta etiket görünür', async () => {
   expect(await screen.findByText('Personel ekledi: Ali Kaya')).toBeInTheDocument();
 });
 
-it('günü belirsiz araçta "Günü belirsiz" yazar', async () => {
+it('yıkama günü yazmaz; serviste olan araçta "Serviste" etiketi görünür', async () => {
+  const store = await renderWithStore(<Vehicles />, 'yetkili');
+  await store.saveVehicle({ plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'Havuz', ownerPhone: '', note: '', washDays: [],
+    active: true, createdDate: '2026-12-01', deactivatedDate: null, atServiceSince: '2026-12-20' });
+  expect(await screen.findByText('Serviste')).toBeInTheDocument();
+  expect(screen.queryByText(/Günü belirsiz/)).toBeNull();
+});
+
+it('düzenleme ekranından servise gönderilir ve servisten döndürülür', async () => {
   const store = await renderWithStore(<Vehicles />, 'yetkili');
   await store.saveVehicle({ plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'Havuz', ownerPhone: '', note: '', washDays: [],
     active: true, createdDate: '2026-12-01', deactivatedDate: null });
-  expect(await screen.findByText(/Günü belirsiz/)).toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.type(screen.getByPlaceholderText('Plaka veya sahip ara'), '06ZZ999');
+  await user.click(await screen.findByRole('button', { name: 'Düzenle' }));
+  await user.click(await screen.findByRole('button', { name: 'Servise gönder' }));
+  const get = () => firstValue<Vehicle[]>((cb) => store.watchVehicles(cb)).find((v) => v.plateNorm === '06ZZ999')!;
+  expect(get().atServiceSince).toBe('2026-12-22');
+  expect(await screen.findByText('Serviste')).toBeInTheDocument();
+  await user.click(await screen.findByRole('button', { name: 'Düzenle' }));
+  await user.click(await screen.findByRole('button', { name: 'Servisten döndü' }));
+  expect(screen.queryByText('Serviste')).toBeNull();
+  expect(get().atServiceSince).toBeUndefined();
 });
 
 it('araçlar toplu seçilip silinir', async () => {

@@ -19,23 +19,20 @@ describe('VehicleForm', () => {
   it('geçersiz plakada uyarır ve kaydetmez', async () => {
     const { onSave, user } = setup();
     await user.type(screen.getByLabelText('Plaka'), '99 X 1');
-    await user.click(screen.getByRole('button', { name: 'Sal' }));
     await user.click(screen.getByRole('button', { name: 'Kaydet' }));
     expect(screen.getByText('Geçersiz plaka')).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('yıkama günü seçmeden de kaydeder (günü belirsiz araç)', async () => {
-    const { onSave, user } = setup();
-    await user.type(screen.getByLabelText('Plaka'), '06 A 1234');
-    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ plateNorm: '06A1234', washDays: [] }));
+  it('yıkama günü sorulmaz', () => {
+    setup();
+    expect(screen.queryByText('Yıkama günü')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pzt' })).toBeNull();
   });
 
   it('kayıtlı plakayı tekrar eklemez', async () => {
     const { onSave, user } = setup();
     await user.type(screen.getByLabelText('Plaka'), '34-abc-123');
-    await user.click(screen.getByRole('button', { name: 'Sal' }));
     await user.click(screen.getByRole('button', { name: 'Kaydet' }));
     expect(screen.getByText('Bu plaka zaten kayıtlı')).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
@@ -45,11 +42,9 @@ describe('VehicleForm', () => {
     const { onSave, user } = setup();
     await user.type(screen.getByLabelText('Plaka'), '06 a 1234');
     await user.type(screen.getByLabelText('Sahibi / sorumlusu'), 'Ayşe');
-    await user.click(screen.getByRole('button', { name: 'Pzt' }));
-    await user.click(screen.getByRole('button', { name: 'Cum' }));
     await user.click(screen.getByRole('button', { name: 'Kaydet' }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-      plateNorm: '06A1234', plate: '06 A 1234', ownerName: 'Ayşe', washDays: [1, 5], active: true, createdDate: '2026-12-19',
+      plateNorm: '06A1234', plate: '06 A 1234', ownerName: 'Ayşe', washDays: [], active: true, createdDate: '2026-12-19',
     }));
   });
 });

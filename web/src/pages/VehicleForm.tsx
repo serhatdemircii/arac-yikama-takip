@@ -1,22 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { formatPlate, isValidPlate, normalizePlate, WEEKDAY_SHORT } from '@ayt/shared';
-import type { Vehicle, Weekday } from '@ayt/shared';
+import { formatPlate, isValidPlate, normalizePlate } from '@ayt/shared';
+import type { Vehicle } from '@ayt/shared';
 import { MAX_KM } from './WashCheckSheet';
-
-const ORDER: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
-
-export function DayPicker({ value, onChange }: { value: Weekday[]; onChange: (v: Weekday[]) => void }) {
-  return (
-    <div className="days">
-      {ORDER.map((d) => (
-        <button type="button" key={d} className={value.includes(d) ? 'on' : ''} aria-pressed={value.includes(d)}
-          onClick={() => onChange(value.includes(d) ? value.filter((x) => x !== d) : [...value, d].sort((a, b) => a - b))}>
-          {WEEKDAY_SHORT[d]}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** Boş: null; geçersiz: false; yoksa km (binlik nokta/boşluk kabul edilir) */
 export function parseKm(raw: string): number | null | false {
@@ -36,7 +21,6 @@ export function VehicleForm({ vehicle, vehicles, today, onSave, onClose }: Props
   const [plate, setPlate] = useState(vehicle?.plate ?? '');
   const [ownerName, setOwnerName] = useState(vehicle?.ownerName ?? '');
   const [ownerPhone, setOwnerPhone] = useState(vehicle?.ownerPhone ?? '');
-  const [washDays, setWashDays] = useState<Weekday[]>(vehicle?.washDays ?? []);
   const [note, setNote] = useState(vehicle?.note ?? '');
   const [serviceKm, setServiceKm] = useState(vehicle?.lastServiceKm?.toString() ?? '');
   const [intervalKm, setIntervalKm] = useState(vehicle?.serviceIntervalKm?.toString() ?? '');
@@ -61,7 +45,7 @@ export function VehicleForm({ vehicle, vehicles, today, onSave, onClose }: Props
         ...(lastServiceKm !== null ? { lastServiceKm } : {}),
         ...(serviceIntervalKm !== null ? { serviceIntervalKm } : {}),
         plateNorm, plate: formatPlate(plateNorm), ownerName: ownerName.trim(), ownerPhone: ownerPhone.trim(),
-        washDays, note: note.trim(),
+        washDays: vehicle?.washDays ?? [], note: note.trim(),
         active: vehicle?.active ?? true, createdDate: vehicle?.createdDate ?? today, deactivatedDate: vehicle?.deactivatedDate ?? null,
       });
       onClose();
@@ -79,8 +63,6 @@ export function VehicleForm({ vehicle, vehicles, today, onSave, onClose }: Props
       {plate && isValidPlate(plateNorm) && !vehicle && <div className="muted">Kaydedilecek: <span className="plate">{formatPlate(plateNorm)}</span></div>}
       <label>Sahibi / sorumlusu<input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} /></label>
       <label>Telefon<input type="tel" value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} placeholder="05xx xxx xx xx" /></label>
-      <div className="muted" style={{ marginTop: 10 }}>Yıkama günü</div>
-      <DayPicker value={washDays} onChange={(d) => { setWashDays(d); setError(''); }} />
       <label>Son bakım km'si<input inputMode="numeric" value={serviceKm} onChange={(e) => { setServiceKm(e.target.value); setError(''); }} placeholder="Boşsa bakım takibi yapılmaz" /></label>
       <label>Bu araca özel bakım aralığı (km)<input inputMode="numeric" value={intervalKm} onChange={(e) => { setIntervalKm(e.target.value); setError(''); }} placeholder="Boşsa ayarlardaki aralık" /></label>
       <label>Not<input value={note} onChange={(e) => setNote(e.target.value)} /></label>

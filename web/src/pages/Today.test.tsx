@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Vehicle } from '@ayt/shared';
@@ -31,16 +31,30 @@ describe('Bugün ekranı', () => {
     expect(input).toHaveValue('');
   });
 
-  it('bugün yıkama günü olmayan plakada uyarır', async () => {
+  it('yıkama günü ne olursa olsun her aktif araç bugün beklenir', async () => {
     const store = await renderWithStore(<Today />);
     await store.saveVehicle({
       plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'X', ownerPhone: '', note: '',
       washDays: [5], active: true, createdDate: '2026-12-01', deactivatedDate: null,
     });
+    expect(await screen.findByText('70 / 101 yıkandı')).toBeInTheDocument();
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('Plaka yazın'), '06zz999{Enter}');
-    expect(await screen.findByText('Bu aracın bugün yıkama günü değil.')).toBeInTheDocument();
+    await completeWashCheck(user);
+    expect(await screen.findByText('71 / 101 yıkandı')).toBeInTheDocument();
+  });
+
+  it('serviste olan plakada uyarır, sayılara katmaz', async () => {
+    const store = await renderWithStore(<Today />);
+    await store.saveVehicle({
+      plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'X', ownerPhone: '', note: '',
+      washDays: [], active: true, createdDate: '2026-12-01', deactivatedDate: null, atServiceSince: '2026-12-20',
+    });
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Plaka yazın'), '06zz999{Enter}');
+    expect(await screen.findByText('Bu araç serviste.')).toBeInTheDocument();
     expect(screen.getByText('70 / 100 yıkandı')).toBeInTheDocument();
+    expect(screen.getByText('1 serviste')).toBeInTheDocument();
   });
 
   it('kayıtlı olmayan plakada uyarır', async () => {
@@ -54,6 +68,46 @@ describe('Bugün ekranı', () => {
     const store = await renderWithStore(<Today />);
     await store.setHoliday('2026-12-22', true);
     expect(await screen.findByText('Bugün tatil olarak işaretli.')).toBeInTheDocument();
+  });
+});
+
+describe('Serviste', () => {
+  it('yönetici aracı servise gönderir; serviste sekmesinde görür ve servisten döndürür', async () => {
+    const store = await renderWithStore(<Today />, 'yetkili');
+    const vs = firstValue<Vehicle[]>((cb) => store.watchVehicles(cb));
+    const target = vs[90];
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await user.click(await screen.findByRole('button', { name: `${target.plate} servise gönder` }));
+    expect(confirm).toHaveBeenCalled();
+    confirm.mockRestore();
+    expect(await screen.findByText('70 / 99 yıkandı')).toBeInTheDocument();
+    expect(screen.getByText('1 serviste')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Serviste (1)' }));
+    expect(screen.getByText(target.plate)).toBeInTheDocument();
+    expect(screen.getByText('Bugün servise gitti')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `${target.plate} servisten döndü` }));
+    expect(await screen.findByText('70 / 100 yıkandı')).toBeInTheDocument();
+    expect(screen.queryByText('1 serviste')).toBeNull();
+  });
+
+  it('kaç gündür serviste olduğunu yazar', async () => {
+    const store = await renderWithStore(<Today />, 'yetkili');
+    const vs = firstValue<Vehicle[]>((cb) => store.watchVehicles(cb));
+    await store.saveVehicle({ ...vs[90], atServiceSince: '2026-12-19' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Serviste (1)' }));
+    expect(screen.getByText('3 gündür serviste')).toBeInTheDocument();
+  });
+
+  it('personel servise gönderemez, serviste sekmesini görmez', async () => {
+    const store = await renderWithStore(<Today />, 'personel');
+    const vs = firstValue<Vehicle[]>((cb) => store.watchVehicles(cb));
+    await store.saveVehicle({ ...vs[91], atServiceSince: '2026-12-21' });
+    expect(await screen.findByText('1 serviste')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /servise gönder/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Serviste/ })).toBeNull();
+    expect(screen.queryByText(vs[91].plate)).toBeNull();
   });
 });
 

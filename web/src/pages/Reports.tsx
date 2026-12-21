@@ -135,7 +135,7 @@ export function Reports() {
                       </>}
                     </tr>
                   ))}
-                  {computed.daily.length === 0 && <tr><td colSpan={5} className="empty">Bu aralıkta yıkama günü yok.</td></tr>}
+                  {computed.daily.length === 0 && <tr><td colSpan={5} className="empty">Bu aralıkta gün yok.</td></tr>}
                 </tbody>
               </table>
             )}

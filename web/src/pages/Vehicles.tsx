@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { DEFAULT_SERVICE_INTERVAL_KM, DEFAULT_SERVICE_WARN_KM, foldTr, istanbulDate, normalizePlate, serviceStatus, WEEKDAY_SHORT } from '@ayt/shared';
+import { DEFAULT_SERVICE_INTERVAL_KM, DEFAULT_SERVICE_WARN_KM, foldTr, istanbulDate, normalizePlate, returnFromService, sendToService, serviceStatus } from '@ayt/shared';
 import type { Vehicle } from '@ayt/shared';
 import { useAuth } from '../auth/AuthProvider';
 import { useLastKms, useSettings, useStore, useVehicles } from '../data/StoreContext';
@@ -82,7 +82,8 @@ export function Vehicles() {
             <span className="plate">{v.plate}</span>
             <div className="main">
               <div className="sub" style={{ marginTop: 0, color: 'var(--text)' }}>{v.ownerName || '—'}</div>
-              <div className="sub">{v.washDays.length ? v.washDays.map((d) => WEEKDAY_SHORT[d]).join(', ') : 'Günü belirsiz'}{v.note ? ` · ${v.note}` : ''}{lastKms.has(v.plateNorm) ? ` · Son km: ${lastKms.get(v.plateNorm)!.toLocaleString('tr-TR')}` : ''}</div>
+              {(v.note || lastKms.has(v.plateNorm)) && <div className="sub">{[v.note, lastKms.has(v.plateNorm) ? `Son km: ${lastKms.get(v.plateNorm)!.toLocaleString('tr-TR')}` : ''].filter(Boolean).join(' · ')}</div>}
+              {v.active && v.atServiceSince && <div className="sub"><span className="pill amber">Serviste</span></div>}
               {v.addedBy && <div className="sub"><span className="pill blue">Personel ekledi: {v.addedByName || 'personel'}</span></div>}
               {v.active && st.state === 'soon' && <div className="sub service-soon">🔧 Bakıma {st.remaining!.toLocaleString('tr-TR')} km kaldı</div>}
               {v.active && st.state === 'due' && <div className="sub service-due" role="status">Bakım zamanı geçti</div>}
@@ -102,6 +103,12 @@ export function Vehicles() {
         <Modal title={editing === 'new' ? 'Araç ekle' : 'Aracı düzenle'} onClose={() => setEditing(null)}>
           <VehicleForm vehicle={editing === 'new' ? undefined : editing} vehicles={vehicles} today={today}
             onSave={(v) => store.saveVehicle(v)} onClose={() => setEditing(null)} />
+          {editing !== 'new' && (
+            <button className="btn block" style={{ marginBottom: 8 }} onClick={async () => {
+              await store.saveVehicle(editing.atServiceSince ? returnFromService(editing, today) : sendToService(editing, today));
+              setEditing(null);
+            }}>{editing.atServiceSince ? 'Servisten döndü' : 'Servise gönder'}</button>
+          )}
           {editing !== 'new' && (
             <button className="btn danger block" onClick={async () => {
               if (await ask(`${editing.plate} pasife alınsın mı? Geçmiş kayıtları raporlarda kalır.`)) {

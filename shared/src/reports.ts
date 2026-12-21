@@ -1,4 +1,4 @@
-import { expectedVehicles } from './schedule';
+import { expectedVehicles, isActiveOn, isInService } from './schedule';
 import { formatPlate } from './plate';
 import type { DayInfo, DaySummary, OwnerStat, Vehicle, VehicleStat, Visit, Washer, WasherStat } from './types';
 
@@ -12,7 +12,8 @@ export function summarizeDay(vehicles: Vehicle[], day: DayInfo, visits: Visit[])
   const seen = arrivedSet(visits);
   const expected = expectedVehicles(vehicles, day);
   const missing = expected.filter((v) => !seen.has(`${day.date}_${v.plateNorm}`)).map((v) => v.plateNorm);
-  return { date: day.date, expected: expected.length, arrived: expected.length - missing.length, missing, holiday: day.holiday };
+  const inService = day.holiday ? 0 : vehicles.filter((v) => isActiveOn(v, day.date) && isInService(v, day.date)).length;
+  return { date: day.date, expected: expected.length, arrived: expected.length - missing.length, missing, holiday: day.holiday, inService };
 }
 
 export function periodReport(vehicles: Vehicle[], days: DayInfo[], visits: Visit[]): VehicleStat[] {

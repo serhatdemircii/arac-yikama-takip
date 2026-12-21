@@ -46,13 +46,13 @@ describe('Kamerayla plaka okuma', () => {
     expect(screen.queryByRole('button', { name: 'Kontrole geç' })).toBeNull();
   });
 
-  it('bugün yıkama günü olmayan aracı söyler', async () => {
+  it('serviste olan aracı söyler', async () => {
     const store = await renderWithStore(<Today />);
     await store.saveVehicle({ plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'X', ownerPhone: '', note: '',
-      washDays: [((new Date('2026-12-22').getDay() + 2) % 7) as Vehicle['washDays'][number]], active: true, createdDate: '2026-12-01', deactivatedDate: null });
+      washDays: [], active: true, createdDate: '2026-12-01', deactivatedDate: null, atServiceSince: '2026-12-22' });
     store.readPlate = async () => '06 ZZ 999';
     await userEvent.setup().upload(await screen.findByLabelText('Plakayı çek'), new File(['x'], 'f.jpg', { type: 'image/jpeg' }));
-    expect(await screen.findByText('Bu aracın bugün yıkama günü değil.')).toBeInTheDocument();
+    expect(await screen.findByText('Bu araç serviste.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Kontrole geç' })).toBeNull();
   });
 
@@ -130,7 +130,7 @@ describe('Kayıtsız araç', () => {
   it('personel kayıtsız aracı kaydeder, kontrol açılır; araç personel ekledi diye işaretlenir', async () => {
     const v = await unknown('personel');
     expect(v).toMatchObject({ ownerName: 'Mehmet', active: true, addedBy: 'demo-staff', addedByName: 'Demo Personel', addedNotified: false });
-    expect(v.washDays).toHaveLength(1);
+    expect(v.washDays).toEqual([]);
   });
 
   it('yönetici kaydederse personel işareti olmaz', async () => {
@@ -146,11 +146,11 @@ describe('Kayıtsız araç', () => {
     expect(screen.getByRole('button', { name: 'Bu aracı kaydet' })).toBeInTheDocument();
   });
 
-  it('gün seçilmeden de kaydeder ve yıkanır (günü belirsiz araç); Yıkananlar\'da görünür', async () => {
+  it('yeni araç formunda yıkama günü sorulmaz; kaydedilen araç yıkanır ve Yıkananlar\'da görünür', async () => {
     const { store, user } = await setup(() => '06 ZZ 999');
     await user.click(await screen.findByRole('button', { name: 'Bu aracı kaydet' }));
     const form = await screen.findByRole('dialog', { name: 'Yeni araç' });
-    for (const b of within(form).getAllByRole('button', { pressed: true })) await user.click(b);
+    expect(within(form).queryByText('Yıkama günü')).toBeNull();
     await user.click(within(form).getByRole('button', { name: 'Kaydet ve kontrole geç' }));
     await completeWashCheck(user);
     expect(firstValue<Vehicle[]>((cb) => store.watchVehicles(cb)).find((v) => v.plateNorm === '06ZZ999')!.washDays).toEqual([]);
@@ -158,13 +158,12 @@ describe('Kayıtsız araç', () => {
     expect(await screen.findByText('06 ZZ 999')).toBeInTheDocument();
   });
 
-  it('günü belirsiz kayıtlı araç her gün yıkanabilir', async () => {
+  it('yıkama günü girilmemiş kayıtlı araç da yıkanabilir', async () => {
     const store = await renderWithStore(<Today />);
     await store.saveVehicle({ plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'X', ownerPhone: '', note: '',
       washDays: [], active: true, createdDate: '2026-12-01', deactivatedDate: null });
     store.readPlate = async () => '06 ZZ 999';
     await userEvent.setup().upload(await screen.findByLabelText('Plakayı çek'), new File(['x'], 'f.jpg', { type: 'image/jpeg' }));
     expect(await screen.findByRole('button', { name: 'Kontrole geç' })).toBeInTheDocument();
-    expect(screen.queryByText('Bu aracın bugün yıkama günü değil.')).toBeNull();
   });
 });

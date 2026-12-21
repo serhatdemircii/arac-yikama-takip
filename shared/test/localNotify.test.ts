@@ -18,7 +18,7 @@ describe('planEndOfDay', () => {
     const plan = planEndOfDay({ vehicles, visits: [visit(TUE, '34A1')], holidays: [], notifyTime: '18:00', now: new Date('2026-12-22T10:00:00+03:00'), days: 2 });
     expect(plan).toEqual([
       { id: 20261222, date: TUE, at: new Date('2026-12-22T18:00:00+03:00'), body: 'Bugün 2 araç yıkanmadı (1/3 yıkandı).' },
-      { id: 20261223, date: '2026-12-23', at: new Date('2026-12-23T18:00:00+03:00'), body: 'Bugün 1 araç yıkanmadı (0/1 yıkandı).' },
+      { id: 20261223, date: '2026-12-23', at: new Date('2026-12-23T18:00:00+03:00'), body: 'Bugün 3 araç yıkanmadı (0/3 yıkandı).' },
     ]);
   });
   it('saati geçmiş bugün atlanır', () => {
@@ -27,8 +27,14 @@ describe('planEndOfDay', () => {
   });
   it('tatil ve beklenen aracı olmayan gün atlanır; varsayılan 7 gün', () => {
     const plan = planEndOfDay({ vehicles, visits: [], holidays: ['2026-12-23'], notifyTime: '18:00', now: new Date('2026-12-22T10:00:00+03:00') });
-    expect(plan.map((p) => p.date)).toEqual([TUE]); // 23 tatil, 29 yedi günün dışında
-    const eight = planEndOfDay({ vehicles, visits: [], holidays: ['2026-12-23'], notifyTime: '18:00', now: new Date('2026-12-22T10:00:00+03:00'), days: 8 });
-    expect(eight.map((p) => p.date)).toEqual([TUE, '2026-12-29']);
+    expect(plan.map((p) => p.date)).toEqual([TUE, '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28']);
+    const none = planEndOfDay({ vehicles: [], visits: [], holidays: [], notifyTime: '18:00', now: new Date('2026-12-22T10:00:00+03:00') });
+    expect(none).toEqual([]);
   });
+});
+
+it('serviste olan araçlar bildirimde ayrıca yazılır', () => {
+  const svc = { ...veh('34A4', []), atServiceSince: '2026-12-20' };
+  const plan = planEndOfDay({ vehicles: [...vehicles, svc], visits: [visit(TUE, '34A1')], holidays: [], notifyTime: '18:00', now: new Date('2026-12-22T10:00:00+03:00'), days: 1 });
+  expect(plan[0].body).toBe('Bugün 2 araç yıkanmadı (1/3 yıkandı). 1 araç serviste.');
 });

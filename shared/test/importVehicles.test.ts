@@ -41,9 +41,10 @@ describe('parseVehicleRows', () => {
     expect(r.errors).toEqual([]);
     expect(r.vehicles[0].washDays).toEqual([]);
   });
-  it('okunamayan gün', () => {
+  it('yıkama günü sütunu artık kullanılmaz; okunamayan gün hata değildir', () => {
     const r = parseVehicleRows([{ Plaka: '34ABC123', 'Yıkama Günü': 'Ctesi' }], new Set(), today);
-    expect(r.errors).toEqual([{ row: 2, message: 'Yıkama günü okunamadı: Ctesi' }]);
+    expect(r.errors).toEqual([]);
+    expect(r.vehicles[0].washDays).toEqual([]);
   });
   it('farklı başlık adlarını tanır: "Araç Plakası", " Kullanıcı İsmi", sıra sütunu yok sayılır', () => {
     const r = parseVehicleRows([{ 'Sıra': '1', 'Araç Plakası': '34FDL079', ' Kullanıcı İsmi': 'İKAME HAVUZ' }], new Set(), today);
