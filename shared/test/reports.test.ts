@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { summarizeDay, periodReport, ownerReport, worstOffenders } from '../src/reports';
+import { summarizeDay, periodReport, ownerReport, worstOffenders, kmReport } from '../src/reports';
 import type { Vehicle, Visit, DayInfo } from '../src/types';
 
 const mk = (plateNorm: string, washDays: Vehicle['washDays'], ownerName: string): Vehicle => ({
@@ -51,4 +51,22 @@ it('worstOffenders en çok kaçıranları döndürür', () => {
   expect(w.map((s) => s.plateNorm)).toEqual(['B_NORM']);
   expect(worstOffenders(periodReport(vs, days, [...visits, visit('2026-12-29', 'A_NORM'), visit('2026-12-29', 'B_NORM')]), 10)
     .every((s) => s.missed > 0)).toBe(true);
+});
+
+describe('kmReport', () => {
+  const car = (p: string, owner = 'A') => ({ plateNorm: p, plate: p, ownerName: owner, ownerPhone: '', note: '', washDays: [], active: true, createdDate: '2026-01-01', deactivatedDate: null });
+  const vis = (date: string, p: string, km?: number) => ({ date, dayKey: Number(date.replaceAll('-', '')), plateNorm: p, markedAt: new Date(), markedBy: 'u', ...(km !== undefined ? { km } : {}) });
+  it('dönemin ilk ve son km sini, yapılan km yi verir; çoktan aza sıralar', () => {
+    const r = kmReport([vis('2026-12-08', '34A1', 1000), vis('2026-12-01', '34A1', 500), vis('2026-12-15', '34A1', 1800),
+      vis('2026-12-02', '06B2', 20000), vis('2026-12-09', '06B2', 20100), vis('2026-12-03', '35C3')], [car('34A1', 'Ali'), car('06B2')]);
+    expect(r).toEqual([
+      { plateNorm: '34A1', plate: '34A1', ownerName: 'Ali', firstKm: 500, lastKm: 1800, driven: 1300, readings: 3, lastDate: '2026-12-15' },
+      { plateNorm: '06B2', plate: '06B2', ownerName: 'A', firstKm: 20000, lastKm: 20100, driven: 100, readings: 2, lastDate: '2026-12-09' },
+    ]);
+  });
+  it('tek okuma varsa yapılan km 0; silinmiş araç plakasıyla görünür', () => {
+    expect(kmReport([vis('2026-12-01', '34ZZ999', 700)], [])).toEqual([
+      { plateNorm: '34ZZ999', plate: '34 ZZ 999', ownerName: '', firstKm: 700, lastKm: 700, driven: 0, readings: 1, lastDate: '2026-12-01' },
+    ]);
+  });
 });

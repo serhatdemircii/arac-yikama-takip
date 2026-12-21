@@ -45,6 +45,11 @@ describe('parseVehicleRows', () => {
     const r = parseVehicleRows([{ Plaka: '34ABC123', 'Yıkama Günü': 'Ctesi' }], new Set(), today);
     expect(r.errors).toEqual([{ row: 2, message: 'Yıkama günü okunamadı: Ctesi' }]);
   });
+  it('farklı başlık adlarını tanır: "Araç Plakası", " Kullanıcı İsmi", sıra sütunu yok sayılır', () => {
+    const r = parseVehicleRows([{ 'Sıra': '1', 'Araç Plakası': '34FDL079', ' Kullanıcı İsmi': 'İKAME HAVUZ' }], new Set(), today);
+    expect(r.errors).toEqual([]);
+    expect(r.vehicles[0]).toMatchObject({ plateNorm: '34FDL079', plate: '34 FDL 079', ownerName: 'İKAME HAVUZ', washDays: [] });
+  });
   it('tamamen boş satırları atlar', () => {
     expect(parseVehicleRows([{ Plaka: '', Sahibi: '' }], new Set(), today)).toEqual({ vehicles: [], errors: [] });
   });

@@ -44,3 +44,18 @@ it('personel sekmesi her yıkayanın sayısını gösterir', async () => {
   expect(screen.getByRole('columnheader', { name: 'Yıkadığı' })).toBeInTheDocument();
   expect(screen.getByRole('row', { name: /Mehmet Usta/ })).toBeInTheDocument();
 });
+
+it('Km sekmesi araç başına ilk/son km ve yapılan km yi gösterir', async () => {
+  const store = await renderWithStore(<Reports />, 'yetkili');
+  await store.markArrived('2026-12-01', '34KM111', 'u', { uid: 'u', name: 'Ali' }, { km: 10000, checks: [] });
+  await store.markArrived('2026-12-15', '34KM111', 'u', { uid: 'u', name: 'Ali' }, { km: 11250, checks: [] });
+  const user = userEvent.setup();
+  // rapor verisi açılışta bir kez yüklenir: aralığı değiştirip geri dönerek yeniden yüklet
+  await user.click(await screen.findByRole('button', { name: 'Geçen ay' }));
+  await user.click(screen.getByRole('button', { name: 'Bu ay' }));
+  await user.click(await screen.findByRole('button', { name: 'Km' }));
+  const row = (await screen.findByText('34 KM 111')).closest('tr')!;
+  expect(within(row).getByText('10.000')).toBeInTheDocument();
+  expect(within(row).getByText('11.250')).toBeInTheDocument();
+  expect(within(row).getByText('1.250')).toBeInTheDocument();
+});

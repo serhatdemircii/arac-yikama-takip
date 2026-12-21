@@ -53,7 +53,7 @@ export function ImportVehicles({ vehicles, today, onImport, onClose }: Props) {
             {result.vehicles.map((v) => (
               <div className="item" key={v.plateNorm}>
                 <span className="plate">{v.plate}</span>
-                <div className="main"><div className="sub">{v.ownerName || '—'} · {v.washDays.map((d) => WEEKDAY_SHORT[d]).join(', ')}</div></div>
+                <div className="main"><div className="sub">{v.ownerName || '—'} · {v.washDays.length ? v.washDays.map((d) => WEEKDAY_SHORT[d]).join(', ') : 'Günü belirsiz'}</div></div>
               </div>
             ))}
             {result.vehicles.length === 0 && <div className="empty">Eklenecek araç yok.</div>}

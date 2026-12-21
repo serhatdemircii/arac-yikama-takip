@@ -34,14 +34,19 @@ export function parseWashDays(text: string): Weekday[] | null {
   return [...days].sort((a, b) => a - b);
 }
 
-const COLUMNS = {
-  plate: 'plaka', owner: 'sahibi', phone: 'telefon', days: 'yikama gunu', note: 'not',
-} as const;
+// Başlıklar esnek okunur ("Araç Plakası", "Kullanıcı İsmi", "Sorumlu" ...): ilk eşleşen sütun alınır
+const COLUMNS: Record<'plate' | 'owner' | 'phone' | 'days' | 'note', RegExp> = {
+  plate: /plaka/,
+  owner: /sahib|sahip|kullanici|sorumlu|ad soyad|adi soyadi|isim|^ad$/,
+  phone: /telefon|^tel|gsm|cep/,
+  days: /gun/,
+  note: /^not|aciklama/,
+};
 
 function readRow(row: Record<string, unknown>) {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(row)) out[foldTr(k)] = v === null || v === undefined ? '' : String(v).trim();
-  const get = (c: string) => out[c] ?? '';
+  const get = (re: RegExp) => { const k = Object.keys(out).find((x) => re.test(x)); return k ? out[k] : ''; };
   return {
     plate: get(COLUMNS.plate), owner: get(COLUMNS.owner), phone: get(COLUMNS.phone),
     days: get(COLUMNS.days), note: get(COLUMNS.note),

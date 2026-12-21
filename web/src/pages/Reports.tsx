@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { datesBetween, istanbulDate, ownerReport, periodReport, summarizeDay, washerReport, worstOffenders } from '@ayt/shared';
+import { datesBetween, istanbulDate, kmReport, ownerReport, periodReport, summarizeDay, washerReport, worstOffenders } from '@ayt/shared';
 import type { DayInfo, Visit } from '@ayt/shared';
 import { useStore, useVehicles, useWashers } from '../data/StoreContext';
 import { downloadXlsx, toSheetRows, toVisitRows } from '../lib/exportXlsx';
@@ -10,8 +10,9 @@ import { Ring } from '../Ring';
 import { EMBED_BLOCKED, IS_EMBED } from '../lib/embed';
 import { isNative } from '../lib/native';
 
-type Tab = 'daily' | 'vehicles' | 'owners' | 'worst' | 'staff';
-const TABS: [Tab, string][] = [['daily', 'Günlük'], ['vehicles', 'Araçlar'], ['owners', 'Kişiler'], ['worst', 'Sık aksatanlar'], ['staff', 'Personel']];
+type Tab = 'daily' | 'vehicles' | 'km' | 'owners' | 'worst' | 'staff';
+const TABS: [Tab, string][] = [['daily', 'Günlük'], ['vehicles', 'Araçlar'], ['km', 'Km'], ['owners', 'Kişiler'], ['worst', 'Sık aksatanlar'], ['staff', 'Personel']];
+const km = (n: number) => n.toLocaleString('tr-TR');
 const pctText = (r: number) => `%${Math.round(r * 100)}`;
 const shortDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', weekday: 'short', timeZone: 'UTC' });
 
@@ -53,7 +54,8 @@ export function Reports() {
     const expected = stats.reduce((a, s) => a + s.expected, 0);
     const arrived = stats.reduce((a, s) => a + s.arrived, 0);
     const staff = washerReport(data.visits, washers, days.map((d) => d.date));
-    return { daily, stats, owners, worst, expected, arrived, staff };
+    const kms = kmReport(data.visits, vehicles);
+    return { daily, stats, owners, worst, expected, arrived, staff, kms };
   }, [vehicles, data, range, today, washers]);
 
   function choose(p: Preset) { setPreset(p); setRange(rangePreset(p, today)); }
@@ -68,6 +70,8 @@ export function Reports() {
       'Günlük': [['Tarih', 'Beklenen', 'Yıkanan', 'Yıkanmayan', 'Tatil'],
         ...computed.daily.map((d) => [d.date, d.expected, d.arrived, d.expected - d.arrived, d.holiday ? 'Evet' : ''])],
       'Araçlar': toSheetRows(computed.stats),
+      'Km': [['Plaka', 'Sahibi', 'İlk km', 'Son km', 'Yapılan km', 'Okuma sayısı', 'Son okuma'],
+        ...computed.kms.map((k) => [k.plate, k.ownerName, k.firstKm, k.lastKm, k.driven, k.readings, k.lastDate])],
       'Kişiler': [['Kişi', 'Araç', 'Beklenen', 'Yıkanan', 'Yıkanmayan', 'Yıkanma Oranı (%)'],
         ...computed.owners.map((o) => [o.ownerName, o.vehicles, o.expected, o.arrived, o.missed, Math.round(o.rate * 100)])],
       'Sık Aksatanlar': toSheetRows(computed.worst),
@@ -149,6 +153,20 @@ export function Reports() {
                   {(tab === 'worst' ? computed.worst : computed.stats).length === 0 && (
                     <tr><td colSpan={5} className="empty">{tab === 'worst' ? 'Bu aralıkta aksatan araç yok.' : 'Kayıt yok.'}</td></tr>
                   )}
+                </tbody>
+              </table>
+            )}
+            {tab === 'km' && (
+              <table>
+                <thead><tr><th>Plaka</th><th>Sahibi</th><th className="num">İlk km</th><th className="num">Son km</th><th className="num">Yapılan</th></tr></thead>
+                <tbody>
+                  {computed.kms.map((k) => (
+                    <tr key={k.plateNorm}>
+                      <td><span className="plate">{k.plate}</span></td><td>{k.ownerName}</td>
+                      <td className="num">{km(k.firstKm)}</td><td className="num">{km(k.lastKm)}</td><td className="num"><b>{km(k.driven)}</b></td>
+                    </tr>
+                  ))}
+                  {computed.kms.length === 0 && <tr><td colSpan={5} className="empty">Bu aralıkta km kaydı yok.</td></tr>}
                 </tbody>
               </table>
             )}

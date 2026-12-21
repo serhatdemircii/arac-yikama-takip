@@ -1,4 +1,5 @@
 import { expectedVehicles } from './schedule';
+import { formatPlate } from './plate';
 import type { DayInfo, DaySummary, OwnerStat, Vehicle, VehicleStat, Visit, Washer, WasherStat } from './types';
 
 const rateOf = (expected: number, arrived: number) => (expected === 0 ? 1 : arrived / expected);
@@ -87,4 +88,29 @@ export function washerReport(visits: Visit[], washers: Washer[], days: string[])
       perDay: daysWorked ? Math.round((washed / daysWorked) * 10) / 10 : 0, busiestDate, busiestCount });
   }
   return out.sort((a, b) => b.washed - a.washed || a.name.localeCompare(b.name, 'tr'));
+}
+
+export interface KmStat {
+  plateNorm: string; plate: string; ownerName: string;
+  firstKm: number; lastKm: number; driven: number; readings: number; lastDate: string;
+}
+
+/** Dönemdeki km okumalarından araç başına ilk/son km ve yapılan km (çoktan aza) */
+export function kmReport(visits: Visit[], vehicles: Vehicle[]): KmStat[] {
+  const byPlate = new Map(vehicles.map((v) => [v.plateNorm, v]));
+  const groups = new Map<string, Visit[]>();
+  for (const v of visits) {
+    if (typeof v.km !== 'number') continue;
+    const g = groups.get(v.plateNorm) ?? [];
+    g.push(v); groups.set(v.plateNorm, g);
+  }
+  const out: KmStat[] = [];
+  for (const [p, g] of groups) {
+    g.sort((a, b) => a.date.localeCompare(b.date));
+    const car = byPlate.get(p);
+    const firstKm = g[0].km!, lastKm = g[g.length - 1].km!;
+    out.push({ plateNorm: p, plate: car?.plate ?? formatPlate(p), ownerName: car?.ownerName ?? '',
+      firstKm, lastKm, driven: Math.max(0, lastKm - firstKm), readings: g.length, lastDate: g[g.length - 1].date });
+  }
+  return out.sort((a, b) => b.driven - a.driven || a.plateNorm.localeCompare(b.plateNorm));
 }
