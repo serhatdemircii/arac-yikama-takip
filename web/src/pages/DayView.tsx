@@ -14,6 +14,7 @@ import { ScanSheet } from './ScanSheet';
 import { Modal } from '../Modal';
 import { WasherPicker } from './WasherPicker';
 import { WashCheckSheet } from './WashCheckSheet';
+import { FixPlateSheet } from './FixPlateSheet';
 
 const OTHER = '__diger__';
 const ORPHAN = 'Kayıtlı değil (silinmiş ya da plakası değişmiş)';
@@ -32,6 +33,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const [tab, setTab] = useState<'missing' | 'arrived' | 'service'>('missing');
   // kişiye göre süzme: seçili yıkayanın yıkadıkları ve kalan atananları
   const [who, setWho] = useState<string | null>(null);
+  const [fixing, setFixing] = useState<Vehicle | null>(null);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const ask = useConfirm();
@@ -194,6 +196,9 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
                 {admin && tab === 'arrived' && visitBy.get(v.plateNorm)?.hasPhoto && store.loadPhoto && (
                   <button className="btn small" onClick={() => setViewing(v)} aria-label={`${v.plate} fotoğrafı`}><Icon name="camera" size={16} /></button>
                 )}
+                {editable && tab === 'arrived' && store.moveVisit && (fullView || visitBy.get(v.plateNorm)?.markedBy === user?.uid) && (
+                  <button className="btn small" onClick={() => setFixing(v)} aria-label={`${v.plate} plakasını düzelt`} title="Plakayı düzelt"><Icon name="edit" size={16} /></button>
+                )}
                 {editable && tab === 'arrived' && (fullView || visitBy.get(v.plateNorm)?.markedBy === user?.uid) && (
                   <button className="btn small" onClick={() => unmark(v)} aria-label="Geri al"><Icon name="undo" size={16} /></button>
                 )}
@@ -297,6 +302,14 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
       {editable && !day.holiday && <CameraButton onPhoto={setPhoto} />}
       {assigning && <AssignSheet date={date} vehicles={missingList} onClose={() => setAssigning(false)} />}
       {viewing && <PhotoView date={date} vehicle={viewing} onClose={() => setViewing(null)} />}
+      {fixing && user && store.moveVisit && (
+        <FixPlateSheet from={fixing.plateNorm} date={date} vehicles={vehicles ?? []} washed={arrivedSet} onClose={() => setFixing(null)}
+          onMove={async (to) => {
+            await store.moveVisit!(date, fixing.plateNorm, to.plateNorm, user.uid);
+            setFixing(null);
+            setMsg({ kind: 'ok', text: `${formatPlate(fixing.plateNorm)} → ${to.plate} olarak düzeltildi.` });
+          }} />
+      )}
       {photo && vehicles && (
         <ScanSheet photo={photo} date={date} isToday={isToday} expected={expected} vehicles={vehicles} arrived={arrivedSet}
           onMark={async (v, washer) => { setChecking({ vehicle: v, washer }); }} onClose={() => setPhoto(null)}

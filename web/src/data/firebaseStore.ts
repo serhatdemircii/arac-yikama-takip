@@ -224,6 +224,30 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
     watchWashers: (cb) => onSnapshot(collection(db, 'washers'),
       (s) => cb(s.docs.map((d) => ({ uid: d.id, name: d.data().name as string, active: d.data().active !== false })))),
     unmarkArrived: (date, p, uid) => writeVisit(date, p, uid, false),
+    async moveVisit(date, from, to, uid) {
+      const oldRef = doc(db, 'visits', `${date}_${from}`);
+      const newRef = doc(db, 'visits', `${date}_${to}`);
+      const [o, n] = await Promise.all([getDoc(oldRef), getDoc(newRef)]);
+      if (!o.exists()) throw new Error('Kayıt bulunamadı.');
+      if (n.exists()) throw new Error('Bu araç bugün zaten yıkandı olarak işaretli.');
+      const d = o.data();
+      const oldPhoto = doc(db, 'fotolar', `${date}_${from}`);
+      const photo = d.hasPhoto ? await getDoc(oldPhoto) : null;
+      const b = writeBatch(db);
+      b.set(newRef, {
+        date, dayKey: dayKeyOf(date), plateNorm: to, markedBy: uid, markedAt: serverTimestamp(),
+        ...(d.washedBy ? { washedBy: d.washedBy, washedByName: d.washedByName ?? '' } : {}),
+        ...(typeof d.km === 'number' ? { km: d.km } : {}), ...(Array.isArray(d.checks) ? { checks: d.checks } : {}),
+        ...(photo?.exists() ? { hasPhoto: true } : {}),
+      });
+      if (photo?.exists()) {
+        b.set(doc(db, 'fotolar', `${date}_${to}`), { data: photo.data().data, date, dayKey: dayKeyOf(date), plateNorm: to, by: uid, at: serverTimestamp() });
+      }
+      b.delete(oldRef);
+      b.delete(oldPhoto);
+      b.set(doc(collection(db, 'audit')), { at: serverTimestamp(), by: uid, action: 'visit_move', date, plateNorm: to, from });
+      await b.commit();
+    },
     async loadRange(from, to) {
       const [vs, ds] = await Promise.all([
         getDocs(query(collection(db, 'visits'), where('date', '>=', from), where('date', '<=', to))),

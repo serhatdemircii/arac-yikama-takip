@@ -72,7 +72,8 @@ service cloud.firestore {
           && d.data is string && d.data.size() < 250000
           && d.data.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+');
       }
-      allow read: if isAdmin();
+      // personel yalnız bugün kendi çektiğini okur: yanlış plakayı düzeltirken fotoğrafı doğru plakaya taşır
+      allow read: if isAdmin() || (member() && resource.data.by == request.auth.uid && resource.data.dayKey == todayKey());
       // plaka düzeltme: yönetici fotoğrafı olduğu gibi yeni plakaya taşır
       allow create: if isAdmin() && request.resource.data.keys().hasOnly(['data', 'date', 'dayKey', 'plateNorm', 'by', 'at'])
         && id == request.resource.data.date + '_' + request.resource.data.plateNorm

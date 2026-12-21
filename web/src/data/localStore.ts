@@ -187,6 +187,13 @@ export async function createLocalStore(opts: {
       await save();
     },
     watchWashers: (cb) => watch(() => state.washers.map((w) => ({ ...w })), cb),
+    async moveVisit(date, from, to, uid) {
+      const v = state.visits.find((x) => x.date === date && x.plateNorm === from);
+      if (!v) throw new Error('Kayıt bulunamadı.');
+      if (state.visits.some((x) => x.date === date && x.plateNorm === to)) throw new Error('Bu araç bugün zaten yıkandı olarak işaretli.');
+      state.visits = [...state.visits.filter((x) => x !== v), { ...v, plateNorm: to, markedBy: uid }];
+      await save();
+    },
     async unmarkArrived(date, plateNorm) {
       state.visits = state.visits.filter((v) => !(v.date === date && v.plateNorm === plateNorm)); await save();
     },

@@ -61,6 +61,8 @@ export interface DataStore {
   setWasher(date: string, plateNorm: string, washer: WasherRef, uid: string): Promise<void>;
   watchWashers(cb: (ws: Washer[]) => void): Unsub;
   unmarkArrived(date: string, plateNorm: string, uid: string): Promise<void>;
+  /** Yanlış plakaya girilen yıkama kaydını (km, kontrol, fotoğraf, yıkayan) doğru plakaya taşır */
+  moveVisit?(date: string, from: string, to: string, uid: string): Promise<void>;
   loadRange(from: string, to: string): Promise<{ visits: Visit[]; days: DayInfo[] }>;
 
   watchSettings(cb: (s: Settings) => void): Unsub;

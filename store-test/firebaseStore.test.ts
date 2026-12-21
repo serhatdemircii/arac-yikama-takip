@@ -34,7 +34,7 @@ describe('Firebase veri katmanı (kartsız)', () => {
   it('yönetici personel hesabı açar (kendi oturumu kapanmaz); personel girer, kendi adına işaretler', async () => {
     const boss = make();
     await boss.createFirstAdmin!({ name: 'Serhat', login: 'patron@ornek.com', password: 'gizli123' });
-    await whenUser(boss, (u) => u?.role === 'admin');
+    const bossUser = (await whenUser(boss, (u) => u?.role === 'admin'))!;
     await boss.createUser({ name: 'Ali Kaya', login: 'ali@ornek.com', password: 'ali1234', role: 'staff' });
     expect(await whenUser(boss, (u) => !!u)).toMatchObject({ name: 'Serhat', role: 'admin' });
     expect((await boss.listUsers()).map((u) => [u.name, u.role]).sort()).toEqual([['Ali Kaya', 'staff'], ['Serhat', 'admin']]);
@@ -79,7 +79,6 @@ describe('Firebase veri katmanı (kartsız)', () => {
     await ali.unmarkArrived(today, '34ABC123', me.uid);
     await ali.markArrived(today, '34ABC123', me.uid, { uid: me.uid, name: me.name }, { km: 120, checks: [], photo: jpg });
     expect(await boss.loadPhoto!(today, '34ABC123')).toBe(jpg);
-    await expect(ali.loadPhoto!(today, '34ABC123')).rejects.toThrow();
     await ali.unmarkArrived(today, '34ABC123', me.uid);
     expect(await boss.loadPhoto!(today, '34ABC123')).toBeNull();
 
@@ -96,6 +95,21 @@ describe('Firebase veri katmanı (kartsız)', () => {
     expect(await boss.loadPhoto!(today, '35XYZ100')).toBeNull();
     await expect(boss.renameVehicle!('35XYZ101', { ...yanlis, plateNorm: '35XYZ101' })).rejects.toThrow('zaten kayıtlı');
     await boss.deleteVehicles(['35XYZ101']);
+
+    // yıkamacı yanlış plakayı girdi: kendi kaydını (km, fotoğraf) doğru plakaya taşır
+    for (const p of ['35XYZ200', '35XYZ201', '35XYZ202']) await boss.saveVehicle({ ...yanlis, plateNorm: p, plate: p });
+    await ali.markArrived(today, '35XYZ200', me.uid, { uid: me.uid, name: me.name }, { km: 77, checks: ['Dış yıkama'], photo: jpg });
+    await ali.moveVisit!(today, '35XYZ200', '35XYZ201', me.uid);
+    const fixed = await new Promise<{ plateNorm: string; km?: number; washedBy?: string }[]>((r) => { const off = ali.watchVisits(today, (vs) => { if (vs.some((x) => x.plateNorm === '35XYZ201')) { queueMicrotask(() => off()); r(vs); } }); });
+    expect(fixed.find((x) => x.plateNorm === '35XYZ201')).toMatchObject({ km: 77, washedBy: me.uid });
+    expect(fixed.some((x) => x.plateNorm === '35XYZ200')).toBe(false);
+    expect(await boss.loadPhoto!(today, '35XYZ201')).toBe(jpg);
+    expect(await boss.loadPhoto!(today, '35XYZ200')).toBeNull();
+    // bugün zaten yıkanmış plakaya taşınmaz; başkasının kaydını personel taşıyamaz
+    await boss.markArrived(today, '35XYZ202', bossUser.uid, undefined, { km: 1, checks: [] });
+    await expect(ali.moveVisit!(today, '35XYZ201', '35XYZ202', me.uid)).rejects.toThrow('zaten yıkandı');
+    await expect(ali.moveVisit!(today, '35XYZ202', '35XYZ200', me.uid)).rejects.toThrow();
+    await boss.deleteVehicles(['35XYZ200', '35XYZ201', '35XYZ202']);
 
     // okuma ekranından kayıtsız araç: personel yeni aracı kendi adıyla ekler, var olanı değiştiremez
     const yeni = { plateNorm: '06AB1234', plate: '06 AB 1234', ownerName: 'M', ownerPhone: '', note: '', washDays: [1] as Vehicle['washDays'],

@@ -196,6 +196,17 @@ export function createDemoStore(
       state.visits = state.visits.map((v) => v.date === date && v.plateNorm === plateNorm ? { ...v, washedBy: washer.uid, washedByName: washer.name } : v); save();
     },
     watchWashers: (cb) => watch(() => state.users.map((u) => ({ uid: u.uid, name: u.name, active: true })), cb),
+    async moveVisit(date, from, to, uid) {
+      const v = state.visits.find((x) => x.date === date && x.plateNorm === from);
+      if (!v) throw new Error('Kayıt bulunamadı.');
+      if (state.visits.some((x) => x.date === date && x.plateNorm === to)) throw new Error('Bu araç bugün zaten yıkandı olarak işaretli.');
+      state.visits = state.visits.filter((x) => x !== v);
+      state.visits.push({ ...v, plateNorm: to, markedBy: uid });
+      const ph = photos.get(`${date}_${from}`);
+      photos.delete(`${date}_${from}`);
+      if (ph) photos.set(`${date}_${to}`, ph);
+      save();
+    },
     async unmarkArrived(date, plateNorm) {
       state.visits = state.visits.filter((v) => !(v.date === date && v.plateNorm === plateNorm));
       photos.delete(`${date}_${plateNorm}`); save();
