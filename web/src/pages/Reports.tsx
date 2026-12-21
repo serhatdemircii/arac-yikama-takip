@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { datesBetween, istanbulDate, kmReport, ownerReport, periodReport, summarizeDay, washerReport, worstOffenders } from '@ayt/shared';
 import type { DayInfo, Visit } from '@ayt/shared';
-import { useStore, useVehicles, useWashers } from '../data/StoreContext';
+import { useStaffWashers, useStore, useVehicles } from '../data/StoreContext';
+import { useAuth } from '../auth/AuthProvider';
 import { downloadXlsx, toSheetRows, toVisitRows } from '../lib/exportXlsx';
 import { PRESET_LABELS, rangePreset, type Preset } from '../lib/ranges';
 import { Icon } from '../Icon';
@@ -24,7 +25,9 @@ function RateBadge({ rate }: { rate: number }) {
 export function Reports() {
   const store = useStore();
   const vehicles = useVehicles();
-  const washers = useWashers();
+  const { user } = useAuth();
+  // yetkililer yıkamacı değildir: personel raporunda yalnız yıkadıkları varsa görünürler
+  const washers = useStaffWashers(user?.role === 'admin');
   const today = istanbulDate(store.now());
   const [preset, setPreset] = useState<Preset | 'custom'>('thisMonth');
   const [range, setRange] = useState(() => rangePreset('thisMonth', today));

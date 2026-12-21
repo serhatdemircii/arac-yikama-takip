@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Reports } from './Reports';
 import { renderWithStore } from '../test-utils';
@@ -43,6 +43,8 @@ it('personel sekmesi her yıkayanın sayısını gösterir', async () => {
   await user.click(await screen.findByRole('button', { name: 'Personel' }));
   expect(screen.getByRole('columnheader', { name: 'Yıkadığı' })).toBeInTheDocument();
   expect(screen.getByRole('row', { name: /Mehmet Usta/ })).toBeInTheDocument();
+  // yetkililer yıkamacı değildir: hiç yıkamadıysa personel raporunda satırı olmaz
+  await waitFor(() => expect(screen.queryByRole('row', { name: /Demo Yetkili/ })).toBeNull());
 });
 
 it('Km sekmesi araç başına ilk/son km ve yapılan km yi gösterir', async () => {
