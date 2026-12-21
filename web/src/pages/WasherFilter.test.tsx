@@ -24,6 +24,7 @@ describe('Kişiye göre süzme', () => {
     await store.markArrived(DATE, a.plateNorm, 'demo-admin', ali, { km: 1, checks: [] });
     await store.deleteVehicles([a.plateNorm]);
     const user = userEvent.setup();
+    expect(await screen.findByText('Ayrıca liste dışı 1 araç yıkandı · toplam 71')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Ali Kaya (13)' }));
     expect(screen.getByRole('button', { name: 'Yıkananlar (13)' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Yıkananlar (13)' }));
