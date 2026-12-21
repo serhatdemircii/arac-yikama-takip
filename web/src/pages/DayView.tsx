@@ -200,7 +200,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
             <div className="stat g" aria-hidden="true"><b>{summary.arrived}</b><span>yıkandı</span></div>
             <div className="stat r" aria-hidden="true"><b>{summary.expected - summary.arrived}</b><span>yıkanmadı</span></div>
             {summary.inService > 0 && <div className="stat s"><b aria-hidden="true">{summary.inService}</b><span aria-hidden="true">serviste</span><span className="sr-only">{`${summary.inService} serviste`}</span></div>}
-            <div className="muted" aria-hidden="true">{summary.expected} araç bekleniyor</div>
+            <div className="muted">{`Toplam ${summary.expected} araç${summary.inService > 0 ? ' (serviste olanlar hariç)' : ''}`}</div>
           </div>
         </div>
       )}

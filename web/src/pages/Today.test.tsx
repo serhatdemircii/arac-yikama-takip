@@ -13,6 +13,8 @@ describe('Bugün ekranı', () => {
   it('sayaç yıkanan/beklenen gösterir', async () => {
     await renderWithStore(<Today />);
     expect(await screen.findByText('70 / 100 yıkandı')).toBeInTheDocument();
+    expect(screen.getByText('Toplam 100 araç')).toBeInTheDocument();
+    expect(screen.queryByText(/bekleniyor/)).toBeNull();
   });
 
   it('plakanın bir kısmı yazılınca öneri çıkar, Enter ile işaretlenir', async () => {
@@ -55,6 +57,7 @@ describe('Bugün ekranı', () => {
     expect(await screen.findByText('Bu araç serviste.')).toBeInTheDocument();
     expect(screen.getByText('70 / 100 yıkandı')).toBeInTheDocument();
     expect(screen.getByText('1 serviste')).toBeInTheDocument();
+    expect(screen.getByText('Toplam 100 araç (serviste olanlar hariç)')).toBeInTheDocument();
   });
 
   it('kayıtlı olmayan plakada uyarır', async () => {
