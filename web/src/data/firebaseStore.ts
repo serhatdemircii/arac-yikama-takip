@@ -226,6 +226,12 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
       b.set(doc(db, 'washers', uid), { name, active: true });
       await b.commit();
     },
+    async renameUser(uid, name) {
+      const b = writeBatch(db);
+      b.update(doc(db, 'users', uid), { name });
+      b.set(doc(db, 'washers', uid), { name }, { merge: true });
+      await b.commit();
+    },
     async setRole(uid, role) { await updateDoc(doc(db, 'users', uid), { role }); },
     watchLogo(cb) {
       return onSnapshot(doc(db, 'meta', 'logo'), (s) => {

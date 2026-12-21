@@ -73,6 +73,33 @@ describe('Yönetici görünümü', () => {
   });
 });
 
+describe('Kullanıcı adı düzeltme', () => {
+  it('yönetici bir kişinin adını düzeltir; yıkamacı listesinde de yeni ad görünür', async () => {
+    const { store, user } = await open('yetkili', '/ayarlar');
+    const row = (await screen.findByText('Demo Personel')).closest('.item') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: 'Demo Personel adını düzelt' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Adı düzelt' });
+    const input = within(dialog).getByLabelText('Ad soyad');
+    await user.clear(input);
+    await user.type(input, 'Ayşe Demir');
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+    expect(await screen.findByText('Ayşe Demir')).toBeInTheDocument();
+    expect(screen.queryByText('Demo Personel')).toBeNull();
+    const washers = await new Promise<{ uid: string; name: string }[]>((r) => { const off = store.watchWashers((w) => { r(w); queueMicrotask(() => off()); }); });
+    expect(washers.find((w) => w.uid === 'demo-staff')?.name).toBe('Ayşe Demir');
+  });
+
+  it('boş ad kaydedilmez', async () => {
+    const { user } = await open('yetkili', '/ayarlar');
+    const row = (await screen.findByText('Demo Personel')).closest('.item') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: 'Demo Personel adını düzelt' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Adı düzelt' });
+    await user.clear(within(dialog).getByLabelText('Ad soyad'));
+    await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Ad boş olamaz');
+  });
+});
+
 describe('İlk kurulum', () => {
   it('hiç yönetici yokken girişte yönetici hesabı oluşturulur', async () => {
     localStorage.clear();

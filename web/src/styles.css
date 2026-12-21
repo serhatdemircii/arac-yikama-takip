@@ -286,3 +286,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 input[type="checkbox"], input[type="radio"] { display: inline-block; width: 22px; height: 22px; min-width: 22px; margin: 0; padding: 0; flex: none; accent-color: var(--primary); }
 .item .plate, .item .pill, .item .btn { flex: none; }
 .check-row .main { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Ayarlar: kullanıcı satırı (ad üstte, düğmeler altta; dar ekranda taşmaz) */
+.user-row { flex-wrap: wrap; }
+.user-row .main { flex: 1 1 100%; }
+.user-row .user-name { color: var(--ink); font-weight: 600; }
+.user-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+.user-actions select { width: auto; margin-top: 0; padding: 7px 10px; font-size: 14px; }

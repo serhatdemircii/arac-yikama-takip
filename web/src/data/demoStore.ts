@@ -214,6 +214,9 @@ export function createDemoStore(
       if (state.users.some((u) => (phone ? u.phone === phone : u.email === email))) throw new Error(phone ? 'Bu numara zaten kayıtlı.' : 'Bu e-posta zaten kayıtlı.');
       state.users.push({ uid: `demo-${Date.now()}`, name, role, ...(phone ? { phone } : { email }) }); save();
     },
+    async renameUser(uid, name) {
+      state.users = state.users.map((u) => u.uid === uid ? { ...u, name } : u); save();
+    },
     async setRole(uid, role: Role) {
       state.users = state.users.map((u) => u.uid === uid ? { ...u, role } : u); save();
     },

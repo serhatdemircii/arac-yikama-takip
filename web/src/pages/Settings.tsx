@@ -74,6 +74,7 @@ export function Settings() {
     catch (e) { setToast((e as Error).message); }
   }
 
+  const [renaming, setRenaming] = useState<AppUser | null>(null);
   async function changeRole(u: AppUser, role: Role) {
     await store.setRole(u.uid, role);
     setUsers(await store.listUsers());
@@ -144,16 +145,24 @@ export function Settings() {
         </div>
         <div className="list" style={{ marginTop: 10, boxShadow: 'none', border: '1px solid var(--line)' }}>
           {users.map((u) => (
-            <div className="item" key={u.uid}>
-              <div className="main">{u.name}{u.phone ? <div className="sub">{formatPhone(u.phone)}</div> : u.email ? <div className="sub">{u.email}</div> : null}</div>
-              <select style={{ width: 'auto', marginTop: 0 }} value={u.role} disabled={u.uid === user?.uid}
-                aria-label={`${u.name} rolü`} onChange={(e) => changeRole(u, e.target.value as Role)}>
-                <option value="staff">{ROLE_LABEL.staff}</option>
-                <option value="admin">{ROLE_LABEL.admin}</option>
-              </select>
-              {store.removeAccess && u.uid !== user?.uid && (
-                <button className="btn small danger" onClick={() => removeAccess(u)}>Erişimi kaldır</button>
-              )}
+            <div className="item user-row" key={u.uid}>
+              <div className="main">
+                <div className="user-name">{u.name}</div>
+                {u.phone ? <div className="sub">{formatPhone(u.phone)}</div> : u.email ? <div className="sub">{u.email}</div> : null}
+              </div>
+              <div className="user-actions">
+                <select value={u.role} disabled={u.uid === user?.uid}
+                  aria-label={`${u.name} rolü`} onChange={(e) => changeRole(u, e.target.value as Role)}>
+                  <option value="staff">{ROLE_LABEL.staff}</option>
+                  <option value="admin">{ROLE_LABEL.admin}</option>
+                </select>
+                {store.renameUser && (
+                  <button className="btn small" aria-label={`${u.name} adını düzelt`} onClick={() => setRenaming(u)}>Adı düzelt</button>
+                )}
+                {store.removeAccess && u.uid !== user?.uid && (
+                  <button className="btn small danger" onClick={() => removeAccess(u)}>Erişimi kaldır</button>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -166,6 +175,10 @@ export function Settings() {
         </button>
       )}
 
+      {renaming && (
+        <RenameUser user={renaming} onClose={() => setRenaming(null)}
+          onSave={async (name) => { await store.renameUser!(renaming.uid, name); setUsers(await store.listUsers()); setToast('Ad düzeltildi.'); }} />
+      )}
       {adding && <AddUser onClose={() => setAdding(false)} onDone={async () => { setUsers(await store.listUsers()); setToast('Kullanıcı oluşturuldu.'); }} />}
       {toast && <div className="toast" role="status">{toast}</div>}
       {notice && (
@@ -212,6 +225,30 @@ function AddUser({ onClose, onDone }: { onClose: () => void; onDone: () => Promi
         </label>
         {error && <p className="error">{error}</p>}
         <button className="btn primary block" disabled={busy}>Oluştur</button>
+      </form>
+    </Modal>
+  );
+}
+
+function RenameUser({ user, onSave, onClose }: { user: AppUser; onSave: (name: string) => Promise<void>; onClose: () => void }) {
+  const [name, setName] = useState(user.name);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const n = name.trim().replace(/\s+/g, ' ');
+    if (!n) return setError('Ad boş olamaz');
+    setBusy(true);
+    try { await onSave(n); onClose(); }
+    catch { setError('Kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.'); setBusy(false); }
+  }
+  return (
+    <Modal title="Adı düzelt" onClose={onClose}>
+      <form onSubmit={submit}>
+        <label>Ad soyad<input value={name} onChange={(e) => { setName(e.target.value); setError(''); }} autoFocus /></label>
+        <p className="muted">Yeni ad listelerde ve raporlarda görünür.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn primary block" disabled={busy}>Kaydet</button>
       </form>
     </Modal>
   );

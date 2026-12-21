@@ -50,6 +50,12 @@ describe('Firebase veri katmanı (kartsız)', () => {
     await boss.saveVehicle({ plateNorm: '34ABC123', plate: '34 ABC 123', ownerName: 'A', ownerPhone: '', note: '', washDays: [0, 1, 2, 3, 4, 5, 6], active: true, createdDate: today, deactivatedDate: null });
     await ali.markArrived(today, '34ABC123', me.uid, { uid: me.uid, name: me.name }, { km: 100, checks: ['Dış yıkama'] });
 
+    // ad düzeltme: yalnız yönetici; yıkamacı listesindeki ad da değişir
+    await expect(ali.renameUser!(me.uid, 'Kendim')).rejects.toThrow();
+    await boss.renameUser!(me.uid, 'Ali Kayaa');
+    const renamed = await new Promise<{ uid: string; name: string }[]>((r) => { const off = boss.watchWashers((w) => { if (w.some((x) => x.name === 'Ali Kayaa')) { queueMicrotask(() => off()); r(w); } }); });
+    expect(renamed.find((w) => w.uid === me.uid)?.name).toBe('Ali Kayaa');
+    expect((await boss.listUsers()).find((u) => u.uid === me.uid)?.name).toBe('Ali Kayaa');
     // günlük atama: yönetici atar, personel görür ama atayamaz
     await boss.assign!(today, ['34ABC123'], { uid: me.uid, name: me.name });
     const seen = await new Promise<Map<string, { uid: string }>>((r) => { const off = ali.watchAssignments!(today, (m) => { if (m.size) { queueMicrotask(() => off()); r(m); } }); });

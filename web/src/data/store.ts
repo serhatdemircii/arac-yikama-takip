@@ -76,6 +76,8 @@ export interface DataStore {
   removeAccess?(uid: string): Promise<void>;
   createUser(input: NewUserInput): Promise<void>;
   setRole(uid: string, role: Role): Promise<void>;
+  /** Kullanıcının adını düzeltir (yıkamacı listesindeki ad da değişir) */
+  renameUser?(uid: string, name: string): Promise<void>;
 
   /** Fotoğraftaki yazıyı okur; fotoğraf saklanmaz */
   readPlate(image: Blob): Promise<string>;
