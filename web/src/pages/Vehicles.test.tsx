@@ -113,3 +113,22 @@ it('tümünü seç, düzenleme ekranından tek araç sil', async () => {
   store.watchVehicles((x) => { vs = x; })();
   expect(vs.some((v) => v.plateNorm === a.plateNorm)).toBe(false);
 });
+
+it('plaka düzeltilince bugünkü yıkama kaydı yeni plakaya taşınır', async () => {
+  const store = await renderWithStore(<Vehicles />, 'yetkili');
+  await store.saveVehicle({ plateNorm: '06ZZ998', plate: '06 ZZ 998', ownerName: 'Havuz', ownerPhone: '', note: '', washDays: [],
+    active: true, createdDate: '2026-12-01', deactivatedDate: null });
+  await store.markArrived('2026-12-22', '06ZZ998', 'demo-admin', { uid: 'st-ali', name: 'Ali Kaya' }, { km: 5, checks: [] });
+  const user = userEvent.setup();
+  await user.type(screen.getByPlaceholderText('Plaka veya sahip ara'), '06ZZ998');
+  await user.click(await screen.findByRole('button', { name: 'Düzenle' }));
+  const plate = screen.getByLabelText('Plaka');
+  await user.clear(plate); await user.type(plate, '06ZZ999');
+  await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+  const vs = firstValue<Vehicle[]>((cb) => store.watchVehicles(cb));
+  expect(vs.some((v) => v.plateNorm === '06ZZ998')).toBe(false);
+  expect(vs.find((v) => v.plateNorm === '06ZZ999')?.ownerName).toBe('Havuz');
+  const visits = firstValue<{ plateNorm: string; washedBy?: string }[]>((cb) => store.watchVisits('2026-12-22', cb as never));
+  expect(visits.some((v) => v.plateNorm === '06ZZ998')).toBe(false);
+  expect(visits.find((v) => v.plateNorm === '06ZZ999')?.washedBy).toBe('st-ali');
+});

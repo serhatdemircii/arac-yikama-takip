@@ -80,3 +80,34 @@ it('yönetici düzenleyip kaydedince "personel ekledi" işareti kalkar', async (
   expect(saved).not.toHaveProperty('addedByName');
   expect(saved).not.toHaveProperty('addedNotified');
 });
+
+describe('plaka düzeltme', () => {
+  it('düzenlemede plaka değiştirilebilir; yeni plakayla taşınır', async () => {
+    const onSave = vi.fn(async () => {});
+    const onRename = vi.fn(async () => {});
+    render(<VehicleForm vehicle={existing} vehicles={[existing]} today="2026-12-19" onSave={onSave} onRename={onRename} onClose={() => {}} />);
+    const user = userEvent.setup();
+    const plate = screen.getByLabelText('Plaka');
+    expect(plate).toBeEnabled();
+    await user.clear(plate);
+    await user.type(plate, '34 abc 128');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    expect(onRename).toHaveBeenCalledWith('34ABC123', expect.objectContaining({ plateNorm: '34ABC128', plate: '34 ABC 128', ownerName: 'Ali' }));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('başka araca ait plakaya ya da geçersiz plakaya değiştirilemez', async () => {
+    const other = { ...existing, plateNorm: '34ABC128', plate: '34 ABC 128' };
+    const onRename = vi.fn(async () => {});
+    render(<VehicleForm vehicle={existing} vehicles={[existing, other]} today="2026-12-19" onSave={vi.fn()} onRename={onRename} onClose={() => {}} />);
+    const user = userEvent.setup();
+    const plate = screen.getByLabelText('Plaka');
+    await user.clear(plate); await user.type(plate, '34ABC128');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    expect(screen.getByText('Bu plaka zaten kayıtlı')).toBeInTheDocument();
+    await user.clear(plate); await user.type(plate, '99 X 1');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    expect(screen.getByText('Geçersiz plaka')).toBeInTheDocument();
+    expect(onRename).not.toHaveBeenCalled();
+  });
+});

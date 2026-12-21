@@ -83,6 +83,20 @@ describe('Firebase veri katmanı (kartsız)', () => {
     await ali.unmarkArrived(today, '34ABC123', me.uid);
     expect(await boss.loadPhoto!(today, '34ABC123')).toBeNull();
 
+    // plaka düzeltme: araç, yıkama kaydı ve fotoğraf yeni plakaya taşınır; işaretleyen korunur; personel yapamaz
+    const yanlis = { plateNorm: '35XYZ100', plate: '35 XYZ 100', ownerName: 'P', ownerPhone: '', note: '', washDays: [] as Vehicle['washDays'], active: true, createdDate: today, deactivatedDate: null };
+    await boss.saveVehicle(yanlis);
+    await ali.markArrived(today, '35XYZ100', me.uid, { uid: me.uid, name: me.name }, { km: 5, checks: [], photo: jpg });
+    await expect(ali.renameVehicle!('35XYZ100', { ...yanlis, plateNorm: '35XYZ101', plate: '35 XYZ 101' })).rejects.toThrow();
+    await boss.renameVehicle!('35XYZ100', { ...yanlis, plateNorm: '35XYZ101', plate: '35 XYZ 101' });
+    const moved = await new Promise<{ plateNorm: string; markedBy: string }[]>((r) => { const off = boss.watchVisits(today, (vs) => { if (vs.some((x) => x.plateNorm === '35XYZ101')) { queueMicrotask(() => off()); r(vs); } }); });
+    expect(moved.find((x) => x.plateNorm === '35XYZ101')?.markedBy).toBe(me.uid);
+    expect(moved.some((x) => x.plateNorm === '35XYZ100')).toBe(false);
+    expect(await boss.loadPhoto!(today, '35XYZ101')).toBe(jpg);
+    expect(await boss.loadPhoto!(today, '35XYZ100')).toBeNull();
+    await expect(boss.renameVehicle!('35XYZ101', { ...yanlis, plateNorm: '35XYZ101' })).rejects.toThrow('zaten kayıtlı');
+    await boss.deleteVehicles(['35XYZ101']);
+
     // okuma ekranından kayıtsız araç: personel yeni aracı kendi adıyla ekler, var olanı değiştiremez
     const yeni = { plateNorm: '06AB1234', plate: '06 AB 1234', ownerName: 'M', ownerPhone: '', note: '', washDays: [1] as Vehicle['washDays'],
       active: true, createdDate: today, deactivatedDate: null, addedBy: me.uid, addedByName: me.name, addedNotified: false };

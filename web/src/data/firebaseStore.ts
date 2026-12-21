@@ -165,6 +165,30 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
     },
     watchLastKms: (cb) => onSnapshot(collection(db, 'bakim'), (s) => cb(new Map(
       s.docs.filter((d) => typeof d.data().km === 'number').map((d) => [d.id, d.data().km as number])))),
+    async renameVehicle(old, v) {
+      if ((await getDoc(doc(db, 'vehicles', v.plateNorm))).exists()) throw new Error('Bu plaka zaten kayıtlı');
+      const [visits, photos] = await Promise.all([
+        getDocs(query(collection(db, 'visits'), where('plateNorm', '==', old))),
+        getDocs(query(collection(db, 'fotolar'), where('plateNorm', '==', old))),
+      ]);
+      // önce geçmiş kayıtlar yeni plakaya kopyalanır, araç en son taşınır (yarıda kalırsa eski araç yerinde kalır)
+      const moves = [
+        ...visits.docs.map((d) => ({ col: 'visits', old: d.id, data: { ...d.data(), plateNorm: v.plateNorm } as Record<string, unknown> })),
+        ...photos.docs.map((d) => ({ col: 'fotolar', old: d.id, data: { ...d.data(), plateNorm: v.plateNorm } as Record<string, unknown> })),
+      ];
+      for (let i = 0; i < moves.length; i += 200) {
+        const b = writeBatch(db);
+        for (const m of moves.slice(i, i + 200)) {
+          b.set(doc(db, m.col, `${m.data.date as string}_${v.plateNorm}`), m.data);
+          b.delete(doc(db, m.col, m.old));
+        }
+        await b.commit();
+      }
+      const b = writeBatch(db);
+      b.set(doc(db, 'vehicles', v.plateNorm), v);
+      b.delete(doc(db, 'vehicles', old));
+      await b.commit();
+    },
     async deleteVehicles(plates) {
       for (let i = 0; i < plates.length; i += 400) {
         const b = writeBatch(db);

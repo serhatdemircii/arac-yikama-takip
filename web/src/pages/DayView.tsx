@@ -15,6 +15,8 @@ import { Modal } from '../Modal';
 import { WasherPicker } from './WasherPicker';
 import { WashCheckSheet } from './WashCheckSheet';
 
+const ORPHAN = 'Kayıtlı değil (silinmiş ya da plakası değişmiş)';
+
 export function formatDateTr(date: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
@@ -116,7 +118,13 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   if (!summary) return <p className="muted center">Yükleniyor…</p>;
   const missingList = expected.filter((v) => !arrivedSet.has(v.plateNorm));
   // yıkananlar: o gün kaydı olan her araç
-  const arrivedList = (vehicles ?? []).filter((v) => arrivedSet.has(v.plateNorm));
+  // kaydı silinmiş ya da plakası değişmiş araca ait yıkama da listede görünür (sayılar tutarlı kalır)
+  const known = new Set((vehicles ?? []).map((v) => v.plateNorm));
+  const orphans: Vehicle[] = (visits ?? []).filter((x) => !known.has(x.plateNorm)).map((x) => ({
+    plateNorm: x.plateNorm, plate: formatPlate(x.plateNorm), ownerName: ORPHAN, ownerPhone: '', washDays: [], note: '',
+    active: false, createdDate: date, deactivatedDate: null,
+  }));
+  const arrivedList = [...(vehicles ?? []).filter((v) => arrivedSet.has(v.plateNorm)), ...orphans];
   const washedBy = (uid: string) => (visits ?? []).filter((x) => washerOf(x) === uid).length;
   const leftFor = (uid: string) => missingList.filter((v) => assignments.get(v.plateNorm)?.uid === uid).length;
   const assignedPlates = (uid: string) => [...assignments].filter(([, w]) => w.uid === uid).map(([p]) => p);

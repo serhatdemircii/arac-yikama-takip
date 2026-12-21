@@ -17,6 +17,20 @@ function missing(store: DataStore): Vehicle[] {
 }
 
 describe('Kişiye göre süzme', () => {
+  it('silinmiş araca ait yıkama da Yıkananlar listesinde görünür; sayılar tutarlı', async () => {
+    const store = await renderWithStore(<Today />, 'yetkili');
+    const [a] = missing(store);
+    const ali = { uid: 'st-ali', name: 'Ali Kaya' };
+    await store.markArrived(DATE, a.plateNorm, 'demo-admin', ali, { km: 1, checks: [] });
+    await store.deleteVehicles([a.plateNorm]);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Ali Kaya (13)' }));
+    expect(screen.getByRole('button', { name: 'Yıkananlar (13)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yıkananlar (13)' }));
+    expect(screen.getByText(a.plate)).toBeInTheDocument();
+    expect(screen.getByText('Kayıtlı değil (silinmiş ya da plakası değişmiş)')).toBeInTheDocument();
+  });
+
   it('yönetici kişi seçince o kişinin yıkadıklarını ve kalan atananlarını görür', async () => {
     const store = await renderWithStore(<Today />, 'yetkili');
     const [a, b, c] = missing(store);

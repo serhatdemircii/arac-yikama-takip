@@ -51,6 +51,11 @@ service cloud.firestore {
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['washedBy', 'washedByName'])
         && validWasher(request.resource.data);
+      // plaka düzeltme: yönetici kaydı olduğu gibi yeni plakaya taşır (işaretleyen ve saat korunur)
+      allow create: if isAdmin() && id == request.resource.data.date + '_' + request.resource.data.plateNorm
+        && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.dayKey == int(request.resource.data.date.replace('-', ''))
+        && request.resource.data.markedBy is string && request.resource.data.markedAt is timestamp;
       // personel yalnız kendi bugünkü işaretini geri alır
       allow delete: if isAdmin() || (member() && resource.data.dayKey == todayKey() && resource.data.markedBy == request.auth.uid);
     }
@@ -68,6 +73,11 @@ service cloud.firestore {
           && d.data.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+');
       }
       allow read: if isAdmin();
+      // plaka düzeltme: yönetici fotoğrafı olduğu gibi yeni plakaya taşır
+      allow create: if isAdmin() && request.resource.data.keys().hasOnly(['data', 'date', 'dayKey', 'plateNorm', 'by', 'at'])
+        && id == request.resource.data.date + '_' + request.resource.data.plateNorm
+        && request.resource.data.data is string && request.resource.data.data.size() < 250000
+        && request.resource.data.data.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+');
       allow create, update: if member() && validPhoto(request.resource.data)
         && (isAdmin() || request.resource.data.dayKey == todayKey());
       // olmayan fotoğrafın silinmesi (fotoğrafsız eski kaydı geri alma) zararsızdır

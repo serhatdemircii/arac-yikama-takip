@@ -36,6 +36,8 @@ export interface DataStore {
 
   watchVehicles(cb: (vs: Vehicle[]) => void): Unsub;
   saveVehicle(v: Vehicle): Promise<void>;
+  /** Yanlış girilmiş plakayı düzeltir: araç ve geçmiş yıkama kayıtları (fotoğraflar dahil) yeni plakaya taşınır */
+  renameVehicle?(oldPlate: string, v: Vehicle): Promise<void>;
   deactivateVehicle(plateNorm: string, today: string): Promise<void>;
   reactivateVehicle(plateNorm: string, today: string): Promise<void>;
   importVehicles(vs: Vehicle[]): Promise<void>;

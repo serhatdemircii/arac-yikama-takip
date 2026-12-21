@@ -150,6 +150,14 @@ export function createDemoStore(
     async saveVehicle(v) {
       state.vehicles = [...state.vehicles.filter((x) => x.plateNorm !== v.plateNorm), v]; save();
     },
+    async renameVehicle(old, v) {
+      if (state.vehicles.some((x) => x.plateNorm === v.plateNorm)) throw new Error('Bu plaka zaten kayıtlı');
+      state.vehicles = [...state.vehicles.filter((x) => x.plateNorm !== old), v];
+      state.visits = state.visits.map((x) => x.plateNorm === old ? { ...x, plateNorm: v.plateNorm } : x);
+      for (const [k, d] of [...photos]) if (k.endsWith(`_${old}`)) { photos.delete(k); photos.set(`${k.slice(0, 10)}_${v.plateNorm}`, d); }
+      for (const m of assignments.values()) { const w = m.get(old); if (w) { m.delete(old); m.set(v.plateNorm, w); } }
+      save();
+    },
     async deleteVehicles(plates) {
       const del = new Set(plates);
       state.vehicles = state.vehicles.filter((v) => !del.has(v.plateNorm)); save();

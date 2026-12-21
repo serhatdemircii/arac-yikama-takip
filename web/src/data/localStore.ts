@@ -146,6 +146,12 @@ export async function createLocalStore(opts: {
     async signOut() { unlocked = false; notify(); },
 
     watchVehicles: (cb) => watch(() => [...state.vehicles], cb),
+    async renameVehicle(old, v) {
+      if (state.vehicles.some((x) => x.plateNorm === v.plateNorm)) throw new Error('Bu plaka zaten kayıtlı');
+      state.vehicles = [...state.vehicles.filter((x) => x.plateNorm !== old), v];
+      state.visits = state.visits.map((x) => x.plateNorm === old ? { ...x, plateNorm: v.plateNorm } : x);
+      await save();
+    },
     async deleteVehicles(plates) {
       const del = new Set(plates);
       state.vehicles = state.vehicles.filter((v) => !del.has(v.plateNorm)); await save();

@@ -15,9 +15,11 @@ export function parseKm(raw: string): number | null | false {
 interface Props {
   vehicle?: Vehicle; vehicles: Vehicle[]; today: string;
   onSave: (v: Vehicle) => Promise<void>; onClose: () => void;
+  /** Verilirse düzenlemede plaka da düzeltilebilir (geçmiş kayıtlar taşınır) */
+  onRename?: (oldPlate: string, v: Vehicle) => Promise<void>;
 }
 
-export function VehicleForm({ vehicle, vehicles, today, onSave, onClose }: Props) {
+export function VehicleForm({ vehicle, vehicles, today, onSave, onClose, onRename }: Props) {
   const [plate, setPlate] = useState(vehicle?.plate ?? '');
   const [ownerName, setOwnerName] = useState(vehicle?.ownerName ?? '');
   const [ownerPhone, setOwnerPhone] = useState(vehicle?.ownerPhone ?? '');
@@ -31,7 +33,8 @@ export function VehicleForm({ vehicle, vehicles, today, onSave, onClose }: Props
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!isValidPlate(plateNorm)) return setError('Geçersiz plaka');
-    if (!vehicle && vehicles.some((v) => v.plateNorm === plateNorm)) return setError('Bu plaka zaten kayıtlı');
+    const renaming = !!vehicle && plateNorm !== vehicle.plateNorm;
+    if ((!vehicle || renaming) && vehicles.some((v) => v.plateNorm === plateNorm)) return setError('Bu plaka zaten kayıtlı');
     const lastServiceKm = parseKm(serviceKm);
     const serviceIntervalKm = parseKm(intervalKm);
     if (lastServiceKm === false) return setError("Son bakım km'si geçersiz");
@@ -40,7 +43,7 @@ export function VehicleForm({ vehicle, vehicles, today, onSave, onClose }: Props
     const { lastServiceKm: _a, serviceIntervalKm: _b, addedBy: _c, addedByName: _d, addedNotified: _e, ...rest } = vehicle ?? ({} as Partial<Vehicle>);
     setBusy(true);
     try {
-      await onSave({
+      await (renaming && onRename ? (v: Vehicle) => onRename(vehicle!.plateNorm, v) : onSave)({
         ...rest,
         ...(lastServiceKm !== null ? { lastServiceKm } : {}),
         ...(serviceIntervalKm !== null ? { serviceIntervalKm } : {}),
@@ -57,10 +60,10 @@ export function VehicleForm({ vehicle, vehicles, today, onSave, onClose }: Props
   return (
     <form onSubmit={submit}>
       <label>Plaka
-        <input value={plate} onChange={(e) => { setPlate(e.target.value); setError(''); }} disabled={!!vehicle}
+        <input value={plate} onChange={(e) => { setPlate(e.target.value); setError(''); }} disabled={!!vehicle && !onRename}
           placeholder="34 ABC 123" autoCapitalize="characters" autoComplete="off" />
       </label>
-      {plate && isValidPlate(plateNorm) && !vehicle && <div className="muted">Kaydedilecek: <span className="plate">{formatPlate(plateNorm)}</span></div>}
+      {plate && isValidPlate(plateNorm) && (!vehicle || plateNorm !== vehicle.plateNorm) && <div className="muted">Kaydedilecek: <span className="plate">{formatPlate(plateNorm)}</span></div>}
       <label>Sahibi / sorumlusu<input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} /></label>
       <label>Telefon<input type="tel" value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} placeholder="05xx xxx xx xx" /></label>
       <label>Son bakım km'si<input inputMode="numeric" value={serviceKm} onChange={(e) => { setServiceKm(e.target.value); setError(''); }} placeholder="Boşsa bakım takibi yapılmaz" /></label>
