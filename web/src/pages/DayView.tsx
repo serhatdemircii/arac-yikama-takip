@@ -15,6 +15,7 @@ import { Modal } from '../Modal';
 import { WasherPicker } from './WasherPicker';
 import { WashCheckSheet } from './WashCheckSheet';
 
+const OTHER = '__diger__';
 const ORPHAN = 'Kayıtlı değil (silinmiş ya da plakası değişmiş)';
 
 export function formatDateTr(date: string): string {
@@ -140,8 +141,14 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
     ? staffWashers.filter((w) => w.active || washedBy(w.uid) > 0).map((w) => ({ uid: w.uid, label: w.name, name: w.name }))
     : user ? [{ uid: user.uid, label: 'Ben', name: user.name }] : [];
   const picked = people.find((p) => p.uid === who) ?? null;
-  const missingShown = picked ? missingList.filter((v) => assignments.get(v.plateNorm)?.uid === picked.uid) : missingList;
-  const arrivedShown = picked ? arrivedList.filter((v) => { const x = visitBy.get(v.plateNorm); return !!x && washerOf(x) === picked.uid; }) : arrivedList;
+  // listedeki yıkamacılara ait olmayan yıkamalar (yetkili, silinmiş/pasif kişi): ayrı düğmede sayılır, toplam tutar
+  const listed = new Set(people.map((p) => p.uid));
+  const isOther = (x: { plateNorm: string }) => { const vis = visitBy.get(x.plateNorm); return !!vis && !listed.has(washerOf(vis)); };
+  const otherCount = fullView ? (visits ?? []).filter((x) => !listed.has(washerOf(x))).length : 0;
+  const otherPicked = fullView && who === OTHER && otherCount > 0;
+  const missingShown = otherPicked ? [] : picked ? missingList.filter((v) => assignments.get(v.plateNorm)?.uid === picked.uid) : missingList;
+  const arrivedShown = otherPicked ? arrivedList.filter(isOther)
+    : picked ? arrivedList.filter((v) => { const x = visitBy.get(v.plateNorm); return !!x && washerOf(x) === picked.uid; }) : arrivedList;
   const shown = tab === 'missing' ? missingShown : tab === 'arrived' ? arrivedShown : inServiceList;
   const mySum = !fullView && user ? tally(user.uid, null) : null;
   const serviceDays = (v: Vehicle) => {
@@ -244,12 +251,19 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
           {mySum && <div className="my-sum" role="status">{mySum[0]}{mySum[1] && <div className="my-sum-total">{mySum[1]}</div>}</div>}
           {people.length > 0 && (
             <div className="chips" aria-label="Kişiye göre süz">
-              <button className={!picked ? 'chip on' : 'chip'} aria-pressed={!picked} onClick={() => setWho(null)}>Herkes</button>
+              <button className={!picked && !otherPicked ? 'chip on' : 'chip'} aria-pressed={!picked && !otherPicked} onClick={() => setWho(null)}>{fullView ? `Herkes (${(visits ?? []).length})` : 'Herkes'}</button>
               {people.map((p) => (
                 <button key={p.uid} className={picked?.uid === p.uid ? 'chip on' : 'chip'} aria-pressed={picked?.uid === p.uid}
                   onClick={() => setWho(p.uid)}>{`${p.label} (${washedBy(p.uid)})`}</button>
               ))}
+              {otherCount > 0 && (
+                <button className={otherPicked ? 'chip on' : 'chip'} aria-pressed={otherPicked}
+                  onClick={() => setWho(OTHER)}>{`Yetkili / diğer (${otherCount})`}</button>
+              )}
             </div>
+          )}
+          {otherPicked && (
+            <div className="my-sum" role="status">{`Yetkililer ve listede olmayan kişiler: bugün toplam ${otherCount} araç yıkandı`}</div>
           )}
           {picked && fullView && (
             <div className="my-sum" role="status">{(() => { const [a, b] = tally(picked.uid, picked.name); return <>{a}{b && <div className="my-sum-total">{b}</div>}</>; })()}</div>

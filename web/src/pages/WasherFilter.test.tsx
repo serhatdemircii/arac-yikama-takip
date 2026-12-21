@@ -31,6 +31,22 @@ describe('Kişiye göre süzme', () => {
     expect(screen.getByText('Kayıtlı değil (silinmiş ya da plakası değişmiş)')).toBeInTheDocument();
   });
 
+  it('yetkilinin ya da listede olmayan birinin yıkadıkları ayrı düğmede sayılır; toplam tutar', async () => {
+    const store = await renderWithStore(<Today />, 'yetkili');
+    const [a, b] = missing(store);
+    await store.markArrived(DATE, a.plateNorm, 'demo-admin', { uid: 'demo-admin', name: 'Demo Yetkili' }, { km: 1, checks: [] });
+    await store.markArrived(DATE, b.plateNorm, 'demo-admin', { uid: 'eski-personel', name: 'Eski Personel' }, { km: 1, checks: [] });
+    const user = userEvent.setup();
+    expect(await screen.findByRole('button', { name: 'Herkes (72)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yetkili / diğer (2)' }));
+    expect(screen.getByText('Yetkililer ve listede olmayan kişiler: bugün toplam 2 araç yıkandı')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yıkananlar (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yıkanmayanlar (0)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yıkananlar (2)' }));
+    expect(screen.getByText(a.plate)).toBeInTheDocument();
+    expect(screen.getByText(b.plate)).toBeInTheDocument();
+  });
+
   it('yönetici kişi seçince o kişinin yıkadıklarını ve kalan atananlarını görür', async () => {
     const store = await renderWithStore(<Today />, 'yetkili');
     const [a, b, c] = missing(store);
@@ -40,7 +56,7 @@ describe('Kişiye göre süzme', () => {
     expect(screen.getByText('Ali Kaya: atanan 3 araçtan 0 yıkandı · 3 kaldı')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Yıkanmayanlar (3)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Yıkananlar (12)' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Herkes' }));
+    await user.click(screen.getByRole('button', { name: 'Herkes (70)' }));
     expect(screen.getByRole('button', { name: 'Yıkananlar (70)' })).toBeInTheDocument();
     expect(screen.queryByText(/Ali Kaya:/)).toBeNull();
   });
