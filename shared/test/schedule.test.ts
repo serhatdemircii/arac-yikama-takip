@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { istanbulDate, dayKeyOf, weekdayOf, isExpected, expectedVehicles, datesBetween, reactivate, isInService, sendToService, returnFromService } from '../src/schedule';
+import { istanbulDate, dayKeyOf, weekdayOf, isExpected, expectedVehicles, datesBetween, reactivate, weekStart, isInService, sendToService, returnFromService } from '../src/schedule';
 import type { Vehicle } from '../src/types';
 
 const v: Vehicle = {
@@ -82,5 +82,15 @@ describe('serviste', () => {
     const back = returnFromService(sendToService(v, '2026-12-22'), '2026-12-22');
     expect(back.atServicePeriods ?? []).toEqual([]);
     expect(isExpected(back, '2026-12-22')).toBe(true);
+  });
+});
+
+describe('weekStart: hafta pazartesi başlar', () => {
+  it('pazartesi kendisi, salı ve pazar bir önceki pazartesi', () => {
+    expect(weekStart('2026-12-21')).toBe('2026-12-21');
+    expect(weekStart('2026-12-22')).toBe('2026-12-21');
+    expect(weekStart('2026-12-27')).toBe('2026-12-21');
+    expect(weekStart('2026-12-28')).toBe('2026-12-28');
+    expect(weekStart('2027-01-01')).toBe('2026-12-28');
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { datesBetween, expectedVehicles, formatPlate, isActiveOn, isExpected, isInService, normalizePlate, returnFromService, sendToService, summarizeDay } from '@ayt/shared';
-import type { Vehicle } from '@ayt/shared';
+import { datesBetween, expectedVehicles, formatPlate, isActiveOn, isExpected, isInService, normalizePlate, returnFromService, sendToService, summarizeDay, addDays, weekStart, weekdayOf } from '@ayt/shared';
+import type { Vehicle, Visit } from '@ayt/shared';
 import { useAuth } from '../auth/AuthProvider';
 import { useAssignments, useDay, useLocal, useStaffWashers, useStore, useVehicles, useVisits, useWashers } from '../data/StoreContext';
 import { AssignSheet } from './AssignSheet';
@@ -17,6 +17,7 @@ import { WashCheckSheet } from './WashCheckSheet';
 import { FixPlateSheet } from './FixPlateSheet';
 
 const OTHER = '__diger__';
+const WD = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const ORPHAN = 'Kayıtlı değil (silinmiş ya da plakası değişmiş)';
 
 export function formatDateTr(date: string): string {
@@ -34,6 +35,16 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   // kişiye göre süzme: seçili yıkayanın yıkadıkları ve kalan atananları
   const [who, setWho] = useState<string | null>(null);
   const [fixing, setFixing] = useState<Vehicle | null>(null);
+  // haftalık sayaç: pazartesiden dünkü güne kadarki kayıtlar bir kez yüklenir, bugünkü canlı kayıtlarla toplanır
+  const [pastWeek, setPastWeek] = useState<Visit[] | null>(null);
+  useEffect(() => {
+    const from = weekStart(date);
+    if (from >= date) { setPastWeek([]); return; }
+    let live = true;
+    setPastWeek(null);
+    store.loadRange(from, addDays(date, -1)).then((r) => { if (live) setPastWeek(r.visits); }, () => { if (live) setPastWeek(null); });
+    return () => { live = false; };
+  }, [store, date]);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const ask = useConfirm();
@@ -152,7 +163,16 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const arrivedShown = otherPicked ? arrivedList.filter(isOther)
     : picked ? arrivedList.filter((v) => { const x = visitBy.get(v.plateNorm); return !!x && washerOf(x) === picked.uid; }) : arrivedList;
   const shown = tab === 'missing' ? missingShown : tab === 'arrived' ? arrivedShown : inServiceList;
+  /** [haftalık toplam, günlere göre] — pazartesi sıfırlanır */
+  const weekly = (uid: string, name: string | null): [string, string] | null => {
+    if (!pastWeek || !visits) return null;
+    const days = datesBetween(weekStart(date), date);
+    const per = days.map((d) => (d === date ? visits : pastWeek).filter((x) => x.date === d && washerOf(x) === uid).length);
+    const total = per.reduce((a, b) => a + b, 0);
+    return [name ? `Bu hafta toplam ${total} araç yıkadı` : `Bu hafta toplam ${total} araç yıkadınız`, days.map((d, i) => `${WD[weekdayOf(d)]} ${per[i]}`).join(' · ')];
+  };
   const mySum = !fullView && user ? tally(user.uid, null) : null;
+  const myWeek = !fullView && user ? weekly(user.uid, null) : null;
   const serviceDays = (v: Vehicle) => {
     const since = v.atServiceSince && v.atServiceSince <= date ? v.atServiceSince : v.atServicePeriods?.find((p) => date >= p.from && date <= p.to)?.from ?? date;
     const n = datesBetween(since, date).length - 1;
@@ -256,7 +276,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
           {admin && editable && store.assign && (
             <button className="btn block" style={{ marginBottom: 10 }} onClick={() => setAssigning(true)}>Araç ata</button>
           )}
-          {mySum && <div className="my-sum" role="status">{mySum[0]}{mySum[1] && <div className="my-sum-total">{mySum[1]}</div>}</div>}
+          {mySum && <div className="my-sum" role="status">{mySum[0]}{mySum[1] && <div className="my-sum-total">{mySum[1]}</div>}{myWeek && <WeekLine w={myWeek} />}</div>}
           {people.length > 0 && (
             <div className="chips" aria-label="Kişiye göre süz">
               <button className={!picked && !otherPicked ? 'chip on' : 'chip'} aria-pressed={!picked && !otherPicked} onClick={() => setWho(null)}>{fullView ? `Herkes (${(visits ?? []).length})` : 'Herkes'}</button>
@@ -274,7 +294,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
             <div className="my-sum" role="status">{`Yetkililer ve listede olmayan kişiler: bugün toplam ${otherCount} araç yıkandı`}</div>
           )}
           {picked && fullView && (
-            <div className="my-sum" role="status">{(() => { const [a, b] = tally(picked.uid, picked.name); return <>{a}{b && <div className="my-sum-total">{b}</div>}</>; })()}</div>
+            <div className="my-sum" role="status">{(() => { const [a, b] = tally(picked.uid, picked.name); const wk = weekly(picked.uid, picked.name); return <>{a}{b && <div className="my-sum-total">{b}</div>}{wk && <WeekLine w={wk} />}</>; })()}</div>
           )}
           <div className="seg">
             <button className={tab === 'missing' ? 'on' : ''} onClick={() => setTab('missing')}>Yıkanmayanlar ({missingShown.length})</button>
@@ -340,4 +360,8 @@ function PhotoView({ date, vehicle, onClose }: { date: string; vehicle: Vehicle;
       {src && <img className="photo-view" src={src} alt={title} />}
     </Modal>
   );
+}
+
+function WeekLine({ w }: { w: [string, string] }) {
+  return <div className="my-sum-week"><div>{w[0]}</div><div className="my-sum-days">{w[1]}</div></div>;
 }

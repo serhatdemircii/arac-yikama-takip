@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expectedVehicles } from '@ayt/shared';
+import { expectedVehicles, washerOf } from '@ayt/shared';
 import type { Vehicle, Visit } from '@ayt/shared';
 import type { DataStore } from '../data/store';
 import { Today } from './Today';
@@ -108,5 +108,25 @@ describe('Kişiye göre süzme', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Ben (12)' }));
     expect(screen.getByRole('button', { name: 'Yıkananlar (12)' })).toBeInTheDocument();
+  });
+
+  it('haftalık sayaç: pazartesiden bugüne günlük ve toplam; yeni yıkama eklenince artar', async () => {
+    const store = await renderWithStore(<Today />, 'personel');
+    const mon = (await store.loadRange('2026-12-21', '2026-12-21')).visits.filter((v) => washerOf(v) === 'demo-staff').length;
+    expect(await screen.findByText(`Bu hafta toplam ${mon + 12} araç yıkadınız`)).toBeInTheDocument();
+    expect(screen.getByText(`Pzt ${mon} · Sal 12`)).toBeInTheDocument();
+    const [a] = missing(store);
+    await store.markArrived(DATE, a.plateNorm, 'demo-staff', { uid: 'demo-staff', name: 'Demo Personel' }, { km: 1, checks: [] });
+    expect(await screen.findByText(`Bu hafta toplam ${mon + 13} araç yıkadınız`)).toBeInTheDocument();
+    expect(screen.getByText(`Pzt ${mon} · Sal 13`)).toBeInTheDocument();
+  });
+
+  it('yönetici kişi seçince o kişinin haftalık toplamını görür', async () => {
+    const store = await renderWithStore(<Today />, 'yetkili');
+    const mon = (await store.loadRange('2026-12-21', '2026-12-21')).visits.filter((v) => washerOf(v) === 'st-ali').length;
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Ali Kaya (12)' }));
+    expect(await screen.findByText(`Bu hafta toplam ${mon + 12} araç yıkadı`)).toBeInTheDocument();
+    expect(screen.getByText(`Pzt ${mon} · Sal 12`)).toBeInTheDocument();
   });
 });

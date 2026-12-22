@@ -28,6 +28,11 @@ export function weekdayOf(date: string): Weekday {
   return noonUtc(date).getUTCDay() as Weekday;
 }
 
+/** Haftanın ilk günü (pazartesi): haftalık sayaç her pazartesi sıfırlanır */
+export function weekStart(date: string): string {
+  return addDays(date, -((weekdayOf(date) + 6) % 7));
+}
+
 export function addDays(date: string, n: number): string {
   const d = noonUtc(date);
   d.setUTCDate(d.getUTCDate() + n);
