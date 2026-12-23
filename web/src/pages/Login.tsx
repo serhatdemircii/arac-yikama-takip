@@ -1,18 +1,16 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
-import { useLogo, useStore } from '../data/StoreContext';
+import { useStore } from '../data/StoreContext';
 import { Icon } from '../Icon';
 
 /** Giriş ve ilk kurulum ekranlarının ortak çerçevesi: üstte köpüklü mavi karşılama, altta kart */
 function LoginShell({ title, subtitle, children }: { title?: string; subtitle?: string; children: ReactNode }) {
-  const logo = useLogo();
   return (
     <div className="login">
       <header className="login-hero">
         <div className="bubbles" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <span key={i} />)}</div>
         <div className="login-brand"><img src={`${import.meta.env.BASE_URL}brand/filowash-logo.webp`} alt="FiloWash — Dijital Araç Yıkama ve Operasyon Yönetim Sistemi" /></div>
-        {logo ? <img className="login-logo-img" src={logo} alt="Kurum logosu" /> : <div className="login-org">Vakıf Katılım</div>}
         {title && <h1>{title}</h1>}
         {subtitle && <p>{subtitle}</p>}
         <svg className="login-wave" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">

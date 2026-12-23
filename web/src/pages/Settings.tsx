@@ -14,7 +14,6 @@ import { IS_NATIVE_APP } from '../data/createStore';
 import { ChecklistCard } from './ChecklistCard';
 import { ServiceCard } from './ServiceCard';
 import { PhotoRetentionCard } from './PhotoRetentionCard';
-import { LogoCard } from './LogoCard';
 
 const ROLE_LABEL: Record<Role, string> = { admin: 'Yetkili', staff: 'Personel' };
 
@@ -136,7 +135,6 @@ export function Settings() {
         </div>
       </div>
 
-      {store.kind !== 'local' && <LogoCard />}
 
       {store.kind === 'local' ? <LocalSettings onToast={setToast} /> : (
       <div className="card">

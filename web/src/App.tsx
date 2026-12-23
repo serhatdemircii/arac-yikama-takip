@@ -120,7 +120,7 @@ function Layout() {
       <DeviceBridge />
       <AppBridge />
       <header className="topbar">
-        <div className="brand"><BrandMark /><span className="brand-text"><small>Vakıf Katılım</small><span className="brand-name"><b>Filo</b><i>Wash</i></span></span></div>
+        <div className="brand"><BrandMark /><span className="brand-name"><b>Filo</b><i>Wash</i></span></div>
         <span className="spacer" />
         {store.kind === 'demo' && <span className="badge">DEMO</span>}
         {store.kind === 'local' ? <AdminLock admin={admin} /> : (
