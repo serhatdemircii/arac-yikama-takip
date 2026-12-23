@@ -190,7 +190,7 @@ export function Settings() {
       {toast && <div className="toast" role="status">{toast}</div>}
       {notice && (
         <div className="push-card" role="status" onClick={() => setNotice('')}>
-          <div className="push-app"><Icon name="drop" size={14} /> Vakıf Katılım Yıkama Takip · şimdi</div>
+          <div className="push-app"><Icon name="drop" size={14} /> FiloWash · şimdi</div>
           <b>Günlük yıkama özeti</b>
           <div>{notice}</div>
           <div className="push-hint">Gerçek uygulamada bu bildirim yetkilinin telefonuna gelir; dokununca yıkanmayanlar listesi açılır.</div>

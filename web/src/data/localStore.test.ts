@@ -106,8 +106,8 @@ describe('yerel (tek cihaz) veri katmanı', () => {
     const s = await make();
     await s.setPin!('2468');
     await s.saveVehicle(car);
-    await expect(s.importBackup!('merhaba')).rejects.toThrow('Yıkama Takip yedeği değil');
-    await expect(s.importBackup!(JSON.stringify({ app: 'baska' }))).rejects.toThrow('Yıkama Takip yedeği değil');
+    await expect(s.importBackup!('merhaba')).rejects.toThrow('FiloWash yedeği değil');
+    await expect(s.importBackup!(JSON.stringify({ app: 'baska' }))).rejects.toThrow('FiloWash yedeği değil');
     expect(last<Vehicle[]>((cb) => s.watchVehicles(cb))).toEqual([car]);
   });
 

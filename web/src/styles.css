@@ -1,7 +1,7 @@
 /* ——— Tasarım değişkenleri (açık / koyu) ——— */
 :root {
   --bg: #f4f5f8; --surface: #ffffff; --surface-2: #f0f2f6; --ink: #0f172a; --muted: #64748b; --line: #e6e9ef;
-  --primary: #174f93; --primary-2: #123f78; --primary-soft: #e7eef8; --accent: #e2228c; --on-primary: #fff;
+  --primary: #0b2e6b; --primary-2: #072254; --primary-soft: #e6ecf6; --accent: #e8136f; --on-primary: #fff;
   --green: #16a34a; --green-soft: #e7f7ed; --red: #e11d48; --red-soft: #fde8ee; --amber: #c2410c; --amber-soft: #fff1e6;
   --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px rgba(15, 23, 42, .06);
   --shadow-lg: 0 12px 40px rgba(15, 23, 42, .18);
@@ -47,7 +47,7 @@ a { color: var(--primary); }
   background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); }
 .brand { display: flex; gap: 8px; align-items: center; font-weight: 700; letter-spacing: -.01em; }
 .brand-mark { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(135deg, #2a66b3, #174f93); }
+  background: linear-gradient(135deg, #123d82, #042656); }
 .avatar { width: 36px; height: 36px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
   background: var(--primary-soft); color: var(--primary); font: inherit; font-weight: 700; font-size: 14px; }
 .content { flex: 1; padding: 4px 18px calc(var(--tabs) + 110px + env(safe-area-inset-bottom)); max-width: 760px; width: 100%; margin: 0 auto; }
@@ -138,8 +138,8 @@ input:focus, select:focus { outline: none; border-color: var(--primary); box-sha
 
 .fab { position: fixed; z-index: 7; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabs) + 24px + env(safe-area-inset-bottom));
   display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 26px 0 22px; border-radius: 99px; border: 0; cursor: pointer;
-  color: #fff; font: inherit; font-weight: 700; font-size: 17px; background: linear-gradient(135deg, #2a66b3, #174f93);
-  box-shadow: 0 10px 30px rgba(23, 79, 147, .45), inset 0 1px 0 rgba(255,255,255,.25); }
+  color: #fff; font: inherit; font-weight: 700; font-size: 17px; background: linear-gradient(135deg, #123d82, #042656);
+  box-shadow: 0 10px 30px rgba(11, 46, 107, .45), inset 0 1px 0 rgba(255,255,255,.25); }
 .fab:active { transform: translateX(-50%) scale(.97); }
 
 /* ——— Okuma kartı ——— */
@@ -190,7 +190,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .login { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; background: var(--bg); padding-bottom: 24px; }
 .login-hero { position: relative; width: 100%; overflow: hidden; color: #fff; text-align: center;
   padding: calc(34px + env(safe-area-inset-top)) 20px 74px;
-  background: radial-gradient(420px 240px at 88% 0%, rgba(226,34,140,.35), transparent 70%), radial-gradient(500px 300px at 0% 100%, rgba(96,165,250,.35), transparent 70%), linear-gradient(160deg, #1f5fae 0%, #174f93 55%, #0f3566 100%); }
+  background: radial-gradient(420px 240px at 88% 0%, rgba(232,19,111,.38), transparent 70%), radial-gradient(500px 300px at 0% 100%, rgba(96,165,250,.35), transparent 70%), linear-gradient(160deg, #123d82 0%, #0b2e6b 55%, #042656 100%); }
 .login-logo-img { display: block; max-width: 70%; max-height: 120px; width: auto; height: auto; margin: 6px auto 12px; border-radius: 14px; }
 .brand-logo { background: var(--primary); padding: 2px; overflow: hidden; }
 .brand-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; }
@@ -297,3 +297,12 @@ input[type="checkbox"], input[type="radio"] { display: inline-block; width: 22px
 .my-sum-week { margin-top: 8px; padding-top: 8px; border-top: 1px solid currentColor; border-top-color: color-mix(in srgb, currentColor 20%, transparent); }
 .my-sum-days { margin-top: 2px; font-size: 13px; font-weight: 600; opacity: .8; }
 .account-head b { font-size: 18px; color: var(--ink); }
+
+/* ——— FiloWash marka ——— */
+.brand-car { height: 34px; width: auto; display: block; }
+:root .brand-car { background: #fff; border-radius: 10px; padding: 3px 5px; }
+.brand-name { font-size: 19px; font-weight: 800; font-style: italic; letter-spacing: -.02em; }
+.brand-name b { color: var(--primary); font-weight: 800; }
+.brand-name i { color: var(--accent); font-style: italic; }
+.login-brand { background: #fff; border-radius: 22px; padding: 12px 16px; margin: 0 auto 12px; max-width: 320px; box-shadow: 0 12px 30px rgba(4,38,86,.25); }
+.login-brand img { display: block; width: 100%; height: auto; }

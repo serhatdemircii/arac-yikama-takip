@@ -14,7 +14,7 @@ export default defineConfig({
       disable: embed || local, // gömülü demo ve tablet uygulamasında servis çalışanı yok
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Vakıf Katılım Yıkama Takip', short_name: 'Yıkama Takip', lang: 'tr', display: 'standalone',
+        name: 'FiloWash', short_name: 'FiloWash', description: 'Dijital Araç Yıkama ve Operasyon Yönetim Sistemi', lang: 'tr', display: 'standalone',
         start_url: '.', theme_color: '#174f93', background_color: '#f4f6f9',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },

@@ -92,7 +92,7 @@ jobs:
           fi
           NOTES="Sürüm ${{ steps.apk.outputs.name }}. Telefona kurmak için aşağıdaki YikamaTakip.apk dosyasını indirin. İmza: ${{ steps.key.outputs.cert }}"
           gh release view tablet-son >/dev/null 2>&1 || gh release create tablet-son --target "${{ github.sha }}" --title "Tablet uygulaması (APK)" --notes "$NOTES"
-          gh release edit tablet-son --title "Yıkama Takip uygulaması (APK)" --notes "$NOTES"
+          gh release edit tablet-son --title "FiloWash uygulaması (APK)" --notes "$NOTES"
           gh release upload tablet-son YikamaTakip.apk --clobber
 
       - name: Uygulama içi güncellemeyi yayınla

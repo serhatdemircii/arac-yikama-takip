@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Vakıf Katılım Yıkama Takip</string>
-    <string name="title_activity_main">Vakıf Katılım Yıkama Takip</string>
+    <string name="app_name">FiloWash</string>
+    <string name="title_activity_main">FiloWash</string>
     <string name="package_name">com.yikamatakip.tablet</string>
     <string name="custom_url_scheme">com.yikamatakip.tablet</string>
 </resources>

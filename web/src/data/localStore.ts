@@ -43,7 +43,7 @@ interface State extends Data {
 }
 
 const BACKUP_APP = 'yikama-takip';
-const NOT_BACKUP = 'Bu dosya bir Yıkama Takip yedeği değil.';
+const NOT_BACKUP = 'Bu dosya bir FiloWash yedeği değil.';
 
 const empty = (): State => ({
   version: 1, vehicles: [], visits: [], holidays: [], settings: { notifyTime: DEFAULT_NOTIFY_TIME, checklist: [...DEFAULT_CHECKLIST] }, washers: [],

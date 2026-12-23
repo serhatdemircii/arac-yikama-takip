@@ -26,7 +26,7 @@ export function Setup() {
   return (
     <div className="login">
       <form className="card" onSubmit={submit} style={{ maxWidth: 420, width: '100%' }}>
-        <div className="brand" style={{ marginBottom: 8 }}><span className="brand-mark"><Icon name="drop" size={18} /></span> Yıkama Takip</div>
+        <div className="brand" style={{ marginBottom: 8 }}><span className="brand-mark"><Icon name="drop" size={18} /></span> FiloWash</div>
         <h1>Kurulum</h1>
         <p className="muted">Araç ekleme, raporlar ve ayarlar bu PIN ile açılır. PIN'i unutmayın; yalnızca yedekten geri dönülebilir.</p>
         <label>Yönetici PIN (4 rakam)

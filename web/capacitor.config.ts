@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.yikamatakip.tablet',
-  appName: 'Vakıf Katılım Yıkama Takip',
+  appName: 'FiloWash',
   webDir: 'dist',
   android: { allowMixedContent: false },
   plugins: {
