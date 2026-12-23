@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { datesBetween, istanbulDate, kmReport, ownerReport, periodReport, summarizeDay, washerReport, worstOffenders } from '@ayt/shared';
+import { addDays, datesBetween, istanbulDate, kmReport, ownerReport, periodReport, summarizeDay, washerReport, weekStart, worstOffenders } from '@ayt/shared';
 import type { DayInfo, Visit } from '@ayt/shared';
 import { useStaffWashers, useStore, useVehicles } from '../data/StoreContext';
 import { useAuth } from '../auth/AuthProvider';
@@ -11,8 +11,8 @@ import { Ring } from '../Ring';
 import { EMBED_BLOCKED, IS_EMBED } from '../lib/embed';
 import { isNative } from '../lib/native';
 
-type Tab = 'daily' | 'vehicles' | 'km' | 'owners' | 'worst' | 'staff';
-const TABS: [Tab, string][] = [['daily', 'Günlük'], ['vehicles', 'Araçlar'], ['km', 'Km'], ['owners', 'Kişiler'], ['worst', 'Sık aksatanlar'], ['staff', 'Personel']];
+type Tab = 'weekly' | 'daily' | 'vehicles' | 'km' | 'owners' | 'worst' | 'staff';
+const TABS: [Tab, string][] = [['weekly', 'Haftalık'], ['daily', 'Günlük'], ['vehicles', 'Araçlar'], ['km', 'Km'], ['owners', 'Kişiler'], ['worst', 'Sık aksatanlar'], ['staff', 'Personel']];
 const km = (n: number) => n.toLocaleString('tr-TR');
 const pctText = (r: number) => `%${Math.round(r * 100)}`;
 const shortDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', weekday: 'short', timeZone: 'UTC' });
@@ -32,13 +32,14 @@ export function Reports() {
   const [preset, setPreset] = useState<Preset | 'custom'>('thisMonth');
   const [range, setRange] = useState(() => rangePreset('thisMonth', today));
   const [data, setData] = useState<{ visits: Visit[]; days: DayInfo[] } | null>(null);
-  const [tab, setTab] = useState<Tab>('daily');
+  const [tab, setTab] = useState<Tab>('weekly');
   const [error, setError] = useState('');
 
   useEffect(() => {
     let live = true;
     setData(null);
-    store.loadRange(range.from, range.to)
+    // haftalık sayım için dönemin ilk haftasının pazartesisinden yüklenir
+    store.loadRange(weekStart(range.from), range.to)
       .then((d) => { if (live) setData(d); })
       .catch(() => { if (live) setData({ visits: [], days: [] }); setError('Rapor verisi yüklenemedi. Bağlantınızı kontrol edin.'); });
     return () => { live = false; };
@@ -49,16 +50,26 @@ export function Reports() {
     const holidays = new Set(data.days.filter((d) => d.holiday).map((d) => d.date));
     const to = range.to > today ? today : range.to;
     const days: DayInfo[] = datesBetween(range.from, to).map((date) => ({ date, holiday: holidays.has(date) }));
-    const daily = days.map((d) => summarizeDay(vehicles, d, data.visits.filter((v) => v.date === d.date)))
-      .filter((s) => s.expected > 0 || s.holiday).reverse();
-    const stats = periodReport(vehicles, days, data.visits);
+    const inRange = data.visits.filter((v) => v.date >= range.from && v.date <= to);
+    // her gün: o gün yapılan yıkama ve haftanın o güne kadarki durumu (pazartesi sıfırlanır)
+    const daily = days.map((d) => summarizeDay(vehicles, d, data.visits))
+      .filter((s) => s.expected > 0 || s.holiday || s.washedToday > 0).reverse();
+    // her hafta: haftanın (dönem içindeki) son günündeki durum, yıkama sayısı dönem içinden
+    const weekly = [...new Set(days.map((d) => weekStart(d.date)))].map((w) => {
+      const last = [addDays(w, 6), to].sort()[0];
+      const s = summarizeDay(vehicles, { date: last, holiday: false }, data.visits);
+      const washes = inRange.filter((v) => v.date >= w && v.date <= last).length;
+      return { from: w < range.from ? range.from : w, to: last, expected: s.expected, arrived: s.arrived, washes };
+    }).filter((w) => w.expected > 0 || w.washes > 0).reverse();
+    const stats = periodReport(vehicles, days, inRange);
     const owners = ownerReport(stats);
     const worst = worstOffenders(stats, 20);
     const expected = stats.reduce((a, s) => a + s.expected, 0);
     const arrived = stats.reduce((a, s) => a + s.arrived, 0);
-    const staff = washerReport(data.visits, washers, days.map((d) => d.date));
-    const kms = kmReport(data.visits, vehicles);
-    return { daily, stats, owners, worst, expected, arrived, staff, kms };
+    const staff = washerReport(inRange, washers, days.map((d) => d.date));
+    const kms = kmReport(inRange, vehicles);
+    const never = stats.filter((s) => s.arrived === 0).length;
+    return { daily, weekly, stats, owners, worst, expected, arrived, staff, kms, washes: inRange.length, never, inRange };
   }, [vehicles, data, range, today, washers]);
 
   function choose(p: Preset) { setPreset(p); setRange(rangePreset(p, today)); }
@@ -70,15 +81,17 @@ export function Reports() {
     if (!computed) return;
     if (IS_EMBED) return setError(EMBED_BLOCKED);
     await downloadXlsx(`yikama-raporu_${range.from}_${range.to}.xlsx`, {
-      'Günlük': [['Tarih', 'Beklenen', 'Yıkanan', 'Yıkanmayan', 'Tatil'],
-        ...computed.daily.map((d) => [d.date, d.expected, d.arrived, d.expected - d.arrived, d.holiday ? 'Evet' : ''])],
+      'Haftalık': [['Hafta başı', 'Hafta sonu', 'Araç', 'Yıkanan araç', 'Kalan', 'Yıkama sayısı'],
+        ...computed.weekly.map((w) => [w.from, w.to, w.expected, w.arrived, w.expected - w.arrived, w.washes])],
+      'Günlük': [['Tarih', 'O gün yıkanan', 'Hafta: yıkanan araç', 'Hafta: araç', 'Hafta: kalan', 'Tatil'],
+        ...computed.daily.map((d) => [d.date, d.washedToday, d.arrived, d.expected, d.expected - d.arrived, d.holiday ? 'Evet' : ''])],
       'Araçlar': toSheetRows(computed.stats),
       'Km': [['Plaka', 'Sahibi', 'İlk km', 'Son km', 'Yapılan km', 'Okuma sayısı', 'Son okuma'],
         ...computed.kms.map((k) => [k.plate, k.ownerName, k.firstKm, k.lastKm, k.driven, k.readings, k.lastDate])],
-      'Kişiler': [['Kişi', 'Araç', 'Beklenen', 'Yıkanan', 'Yıkanmayan', 'Yıkanma Oranı (%)'],
+      'Kişiler': [['Kişi', 'Araç', 'Hafta', 'Yıkandığı hafta', 'Yıkanmadığı hafta', 'Yıkanma Oranı (%)'],
         ...computed.owners.map((o) => [o.ownerName, o.vehicles, o.expected, o.arrived, o.missed, Math.round(o.rate * 100)])],
       'Sık Aksatanlar': toSheetRows(computed.worst),
-      'Yıkamalar': toVisitRows(data!.visits, vehicles!),
+      'Yıkamalar': toVisitRows(computed.inRange, vehicles!),
       'Personel': [['Personel', 'Yıkadığı', 'Çalıştığı gün', 'Günlük ort.', 'En yoğun gün', 'O gün'],
         ...computed.staff.map((w) => [w.name, w.washed, w.daysWorked, w.perDay, w.busiestDate ?? '', w.busiestCount])],
     });
@@ -113,9 +126,9 @@ export function Reports() {
           <div className="hero">
             <Ring value={computed.expected ? computed.arrived / computed.expected : 0} size={104} stroke={10} />
             <div className="nums">
-              <div className="muted">Toplam yıkanma oranı</div>
-              <div className="stat g"><b>{computed.arrived}</b><span>yıkandı</span></div>
-              <div className="stat r"><b>{computed.expected - computed.arrived}</b><span>yıkanmadı · {computed.expected} beklenen</span></div>
+              <div className="muted">Haftalık yıkanma oranı</div>
+              <div className="stat g"><b>{computed.washes}</b><span>yıkama yapıldı</span></div>
+              <div className="stat r"><b>{computed.never}</b><span>araç hiç yıkanmadı</span></div>
             </div>
           </div>
 
@@ -124,15 +137,30 @@ export function Reports() {
           </div>
 
           <div className="card scroll-x" style={{ padding: 8 }}>
+            {tab === 'weekly' && (
+              <table>
+                <thead><tr><th>Hafta</th><th className="num">Araç</th><th className="num">Yıkanan</th><th className="num">Kalan</th><th /></tr></thead>
+                <tbody>
+                  {computed.weekly.map((w) => (
+                    <tr key={w.from}>
+                      <td>{`${shortDate(w.from)} – ${shortDate(w.to)}`}<div className="muted">{`${w.washes} yıkama`}</div></td>
+                      <td className="num">{w.expected}</td><td className="num">{w.arrived}</td><td className="num">{w.expected - w.arrived}</td>
+                      <td className="num"><RateBadge rate={w.expected ? w.arrived / w.expected : 1} /></td>
+                    </tr>
+                  ))}
+                  {computed.weekly.length === 0 && <tr><td colSpan={5} className="empty">Bu aralıkta hafta yok.</td></tr>}
+                </tbody>
+              </table>
+            )}
             {tab === 'daily' && (
               <table>
-                <thead><tr><th>Tarih</th><th className="num">Beklenen</th><th className="num">Yıkanan</th><th className="num">Yıkanmayan</th><th /></tr></thead>
+                <thead><tr><th>Tarih</th><th className="num">Yıkanan</th><th className="num">Hafta</th><th className="num">Kalan</th><th /></tr></thead>
                 <tbody>
                   {computed.daily.map((d) => (
                     <tr key={d.date}>
                       <td><Link to={`/gun/${d.date}`}>{shortDate(d.date)}</Link></td>
                       {d.holiday ? <td colSpan={4}><span className="pill gray">Tatil</span></td> : <>
-                        <td className="num">{d.expected}</td><td className="num">{d.arrived}</td>
+                        <td className="num">{d.washedToday}</td><td className="num">{`${d.arrived}/${d.expected}`}</td>
                         <td className="num">{d.expected - d.arrived}</td>
                         <td className="num"><RateBadge rate={d.arrived / d.expected} /></td>
                       </>}
@@ -144,7 +172,7 @@ export function Reports() {
             )}
             {(tab === 'vehicles' || tab === 'worst') && (
               <table>
-                <thead><tr><th>Plaka</th><th>Sahibi</th><th className="num">Beklenen</th><th className="num">Yıkanmayan</th><th className="num">Oran</th></tr></thead>
+                <thead><tr><th>Plaka</th><th>Sahibi</th><th className="num">Hafta</th><th className="num">Yıkanmadığı hafta</th><th className="num">Oran</th></tr></thead>
                 <tbody>
                   {(tab === 'worst' ? computed.worst : computed.stats).map((s) => (
                     <tr key={s.plateNorm}>
@@ -190,7 +218,7 @@ export function Reports() {
             )}
             {tab === 'owners' && (
               <table>
-                <thead><tr><th>Kişi</th><th className="num">Araç</th><th className="num">Beklenen</th><th className="num">Yıkanmayan</th><th className="num">Oran</th></tr></thead>
+                <thead><tr><th>Kişi</th><th className="num">Araç</th><th className="num">Hafta</th><th className="num">Yıkanmadığı hafta</th><th className="num">Oran</th></tr></thead>
                 <tbody>
                   {computed.owners.map((o) => (
                     <tr key={o.ownerName}>

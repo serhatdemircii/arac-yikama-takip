@@ -25,7 +25,7 @@ describe('Kamerayla plaka okuma', () => {
     expect(screen.getByText(vs[90].ownerName, { selector: '.scan-owner' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Kontrole geç' }));
     await completeWashCheck(user);
-    expect(await screen.findByText('71 / 100 yıkandı')).toBeInTheDocument();
+    expect(await screen.findByText('Bu hafta 71 / 100 yıkandı')).toBeInTheDocument();
   });
 
   it('bir karakter farkta öneri sunar, öneriye dokununca işaretler', async () => {
@@ -37,7 +37,7 @@ describe('Kamerayla plaka okuma', () => {
     expect(await screen.findByText('Bunu mu demek istediniz?')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: new RegExp(vs[95].plate) }));
     await completeWashCheck(user);
-    expect(await screen.findByText('71 / 100 yıkandı')).toBeInTheDocument();
+    expect(await screen.findByText('Bu hafta 71 / 100 yıkandı')).toBeInTheDocument();
   });
 
   it('zaten işaretli aracı söyler, düğme göstermez', async () => {
@@ -62,7 +62,7 @@ describe('Kamerayla plaka okuma', () => {
     await user.type(screen.getByLabelText('Plakayı yazın'), vs[90].plateNorm);
     await user.click(screen.getByRole('button', { name: 'Kontrole geç' }));
     await completeWashCheck(user);
-    expect(await screen.findByText('71 / 100 yıkandı')).toBeInTheDocument();
+    expect(await screen.findByText('Bu hafta 71 / 100 yıkandı')).toBeInTheDocument();
   });
 });
 
@@ -87,7 +87,7 @@ describe('Yıkayan personel', () => {
     expect(screen.queryByLabelText('Yıkayan')).toBeNull();
     await user.click(go);
     await completeWashCheck(user);
-    await screen.findByText('71 / 100 yıkandı');
+    await screen.findByText('Bu hafta 71 / 100 yıkandı');
     const visits = firstValue<import('@ayt/shared').Visit[]>((cb) => store.watchVisits('2026-12-22', cb));
     expect(visits.find((v) => v.plateNorm === vs[90].plateNorm)).toMatchObject({ washedByName: 'Demo Personel', markedBy: 'demo-staff' });
   });
@@ -99,7 +99,7 @@ describe('Yıkayan personel', () => {
     await user.selectOptions(select, 'Mehmet Usta');
     await user.click(screen.getByRole('button', { name: 'Kontrole geç' }));
     await completeWashCheck(user);
-    await screen.findByText('71 / 100 yıkandı');
+    await screen.findByText('Bu hafta 71 / 100 yıkandı');
     const visits = firstValue<import('@ayt/shared').Visit[]>((cb) => store.watchVisits('2026-12-22', cb));
     expect(visits.find((v) => v.plateNorm === vs[90].plateNorm)).toMatchObject({ washedByName: 'Mehmet Usta', markedBy: 'demo-admin' });
   });
@@ -123,7 +123,7 @@ describe('Kayıtsız araç', () => {
     await r.user.type(within(form).getByLabelText('Sahibi / sorumlusu'), 'Mehmet');
     await r.user.click(within(form).getByRole('button', { name: 'Kaydet ve kontrole geç' }));
     await completeWashCheck(r.user);
-    expect(await screen.findByText('71 / 101 yıkandı')).toBeInTheDocument();
+    expect(await screen.findByText('Bu hafta 71 / 101 yıkandı')).toBeInTheDocument();
     return firstValue<Vehicle[]>((cb) => r.store.watchVehicles(cb)).find((v) => v.plateNorm === '06ZZ999')!;
   }
 

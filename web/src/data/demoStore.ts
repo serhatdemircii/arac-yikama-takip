@@ -1,5 +1,5 @@
 import {
-  addDays, dayKeyOf, DEFAULT_CHECKLIST, formatPlate, istanbulDate, notificationBody, NOTIFY_TITLE, reactivate, summarizeDay, weekdayOf,
+  addDays, dayKeyOf, DEFAULT_CHECKLIST, formatPlate, istanbulDate, notificationBody, NOTIFY_TITLE, reactivate, summarizeDay, weekdayOf, weekStart,
 } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit, Weekday } from '@ayt/shared';
 import { normalizePhone } from '@ayt/shared';
@@ -73,8 +73,12 @@ function seed(now: Date): DemoState {
   // her aracın bir "düzen" olasılığı: çoğu düzenli, bazıları sık aksatır
   const reliability = new Map(vehicles.map((v) => [v.plateNorm, r() < 0.15 ? 0.35 : 0.85 + r() * 0.15]));
   const visits: DemoState['visits'] = [];
-  for (let d = created; d < today; d = addDays(d, 1)) {
+  // araçlar haftada bir kez, haftanın rastgele bir gününde yıkanır; bu haftanın önceki günleri boş (bugün aşağıda)
+  const thisWeek = weekStart(today);
+  for (let wk = weekStart(created); wk < thisWeek; wk = addDays(wk, 7)) {
     for (const v of vehicles) {
+      const d = addDays(wk, Math.floor(r() * 6));
+      if (d < created) continue;
       if (r() < reliability.get(v.plateNorm)!) {
         const w = STAFF[Math.floor(r() * r() * STAFF.length)]; // bazı personel daha çok yıkar
         const hh = String(8 + Math.floor(r() * 9)).padStart(2, '0');
@@ -256,7 +260,7 @@ export function createDemoStore(
     },
     async simulateEndOfDay() {
       const date = istanbulDate(clock());
-      const summary = summarizeDay(state.vehicles, dayInfo(date), state.visits.filter((v) => v.date === date).map(toVisit));
+      const summary = summarizeDay(state.vehicles, dayInfo(date), state.visits.map(toVisit));
       const body = summary.holiday ? 'Bugün tatil olarak işaretli; bildirim gönderilmez.' : notificationBody(summary);
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && !summary.holiday) {
         try {

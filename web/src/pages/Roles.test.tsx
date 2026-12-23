@@ -45,7 +45,7 @@ describe('Yıkayıcı (personel) görünümü', () => {
     const vs = first<Vehicle[]>((cb) => store.watchVehicles(cb));
     await user.type(await screen.findByLabelText('Plaka yazın'), `${vs[90].plateNorm}{Enter}`);
     await completeWashCheck(user);
-    await screen.findByText('71 / 100 yıkandı');
+    await screen.findByText('Bu hafta 71 / 100 yıkandı');
     await user.click(screen.getByRole('button', { name: /Yıkananlar/ }));
     const mine = first<import('@ayt/shared').Visit[]>((cb) => store.watchVisits('2026-12-22', cb)).filter((v) => v.markedBy === 'demo-staff');
     const all = first<import('@ayt/shared').Visit[]>((cb) => store.watchVisits('2026-12-22', cb));

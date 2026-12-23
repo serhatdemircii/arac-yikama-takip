@@ -34,7 +34,7 @@ it('tarih alanı temizlenince uygulama çökmez', async () => {
   const user = userEvent.setup();
   const from = await screen.findByLabelText('Başlangıç');
   await user.clear(from);
-  expect(screen.getByText('Toplam yıkanma oranı')).toBeInTheDocument();
+  expect(screen.getByText('Haftalık yıkanma oranı')).toBeInTheDocument();
 });
 
 it('personel sekmesi her yıkayanın sayısını gösterir', async () => {

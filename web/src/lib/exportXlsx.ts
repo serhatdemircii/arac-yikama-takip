@@ -5,7 +5,7 @@ export type Sheet = (string | number)[][];
 
 export function toSheetRows(stats: VehicleStat[]): Sheet {
   return [
-    ['Plaka', 'Sahibi', 'Beklenen', 'Yıkanan', 'Yıkanmayan', 'Yıkanma Oranı (%)'],
+    ['Plaka', 'Sahibi', 'Hafta', 'Yıkandığı hafta', 'Yıkanmadığı hafta', 'Yıkanma Oranı (%)'],
     ...stats.map((s) => [s.plate, s.ownerName, s.expected, s.arrived, s.missed, Math.round(s.rate * 100)]),
   ];
 }

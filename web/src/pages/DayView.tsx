@@ -42,7 +42,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
     if (from >= date) { setPastWeek([]); return; }
     let live = true;
     setPastWeek(null);
-    store.loadRange(from, addDays(date, -1)).then((r) => { if (live) setPastWeek(r.visits); }, () => { if (live) setPastWeek(null); });
+    store.loadRange(from, addDays(date, -1)).then((r) => { if (live) setPastWeek(r.visits); }, () => { if (live) setPastWeek([]); });
     return () => { live = false; };
   }, [store, date]);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'warn'; text: string } | null>(null);
@@ -55,7 +55,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   // tablet ortak cihazdır: kilitliyken de tam liste; telefonda yıkayıcı yalnız işini görür
   const fullView = admin || store.kind === 'local';
   const [photo, setPhoto] = useState<File | null>(null);
-  const [viewing, setViewing] = useState<Vehicle | null>(null);
+  const [viewing, setViewing] = useState<{ v: Vehicle; d: string } | null>(null);
   const [assigning, setAssigning] = useState(false);
   const assignments = useAssignments(date);
   const [checking, setChecking] = useState<{ vehicle: Vehicle; washer: WasherRef } | null>(null);
@@ -68,8 +68,16 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const expected = useMemo(() => (vehicles ? expectedVehicles(vehicles, day) : []), [vehicles, day]);
   // serviste olanlar: o gün beklenmez, ayrı sekmede görünür
   const inServiceList = useMemo(() => (vehicles ?? []).filter((v) => isActiveOn(v, date) && isInService(v, date)), [vehicles, date]);
+  // bugün işaretlenenler (aynı gün ikinci kez işaretlenmez)
   const arrivedSet = useMemo(() => new Set((visits ?? []).map((v) => v.plateNorm)), [visits]);
-  const summary = vehicles && visits ? summarizeDay(vehicles, day, visits) : null;
+  // haftalık: her araç haftada bir kez yıkanır, pazartesi sıfırlanır — listeler ve özet haftanın kayıtlarıyla
+  const weekVisits = useMemo(() => (pastWeek && visits ? [...pastWeek, ...visits] : null), [pastWeek, visits]);
+  const weekBy = useMemo(() => {
+    const m = new Map<string, Visit>();
+    for (const x of weekVisits ?? []) { const o = m.get(x.plateNorm); if (!o || x.date >= o.date) m.set(x.plateNorm, x); }
+    return m;
+  }, [weekVisits]);
+  const summary = vehicles && weekVisits ? summarizeDay(vehicles, day, weekVisits) : null;
 
   const qn = normalizePlate(q);
   const suggestions = useMemo(() => {
@@ -130,38 +138,40 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   }
 
   if (!summary) return <p className="muted center">Yükleniyor…</p>;
-  const missingList = expected.filter((v) => !arrivedSet.has(v.plateNorm));
-  // yıkananlar: o gün kaydı olan her araç
+  const missingList = expected.filter((v) => !weekBy.has(v.plateNorm));
+  // yıkananlar: bu hafta kaydı olan her araç
   // kaydı silinmiş ya da plakası değişmiş araca ait yıkama da listede görünür (sayılar tutarlı kalır)
   const known = new Set((vehicles ?? []).map((v) => v.plateNorm));
-  const orphans: Vehicle[] = (visits ?? []).filter((x) => !known.has(x.plateNorm)).map((x) => ({
+  const orphans: Vehicle[] = [...weekBy.values()].filter((x) => !known.has(x.plateNorm)).map((x) => ({
     plateNorm: x.plateNorm, plate: formatPlate(x.plateNorm), ownerName: ORPHAN, ownerPhone: '', washDays: [], note: '',
     active: false, createdDate: date, deactivatedDate: null,
   }));
-  const arrivedList = [...(vehicles ?? []).filter((v) => arrivedSet.has(v.plateNorm)), ...orphans];
+  const arrivedList = [...(vehicles ?? []).filter((v) => weekBy.has(v.plateNorm)), ...orphans];
+  // bugün yıkadıkları (özet satırı) ve bu hafta listede görünenler (kişi düğmeleri listeyle tutarlı)
   const washedBy = (uid: string) => (visits ?? []).filter((x) => washerOf(x) === uid).length;
+  const weekCount = (uid: string) => arrivedList.filter((v) => { const x = weekBy.get(v.plateNorm); return !!x && washerOf(x) === uid; }).length;
   const leftFor = (uid: string) => missingList.filter((v) => assignments.get(v.plateNorm)?.uid === uid).length;
   const assignedPlates = (uid: string) => [...assignments].filter(([, w]) => w.uid === uid).map(([p]) => p);
   /** [atananların durumu, günün toplamı]: atanan araçlar ile kişinin o gün yıkadığı tüm araçlar ayrı gösterilir */
   const tally = (uid: string, name: string | null): [string, string | null] => {
     const plates = assignedPlates(uid); const a = plates.length;
-    const aw = plates.filter((p) => arrivedSet.has(p)).length; const w = washedBy(uid); const l = leftFor(uid);
+    const aw = plates.filter((p) => weekBy.has(p)).length; const w = washedBy(uid); const l = leftFor(uid);
     const total = name ? `Bugün toplam ${w} araç yıkadı` : `Bugün toplam ${w} araç yıkadınız`;
     if (a === 0) return [name ? `${name}: ${total.toLocaleLowerCase('tr')}` : total, null];
     return [name ? `${name}: atanan ${a} araçtan ${aw} yıkandı · ${l} kaldı` : `Size atanan ${a} araç: ${aw} yıkandı · ${l} kaldı`, total];
   };
   const people = fullView
-    ? staffWashers.filter((w) => w.active || washedBy(w.uid) > 0).map((w) => ({ uid: w.uid, label: w.name, name: w.name }))
+    ? staffWashers.filter((w) => w.active || weekCount(w.uid) > 0).map((w) => ({ uid: w.uid, label: w.name, name: w.name }))
     : user ? [{ uid: user.uid, label: 'Ben', name: user.name }] : [];
   const picked = people.find((p) => p.uid === who) ?? null;
   // listedeki yıkamacılara ait olmayan yıkamalar (yetkili, silinmiş/pasif kişi): ayrı düğmede sayılır, toplam tutar
   const listed = new Set(people.map((p) => p.uid));
-  const isOther = (x: { plateNorm: string }) => { const vis = visitBy.get(x.plateNorm); return !!vis && !listed.has(washerOf(vis)); };
-  const otherCount = fullView ? (visits ?? []).filter((x) => !listed.has(washerOf(x))).length : 0;
+  const isOther = (x: { plateNorm: string }) => { const vis = weekBy.get(x.plateNorm); return !!vis && !listed.has(washerOf(vis)); };
+  const otherCount = fullView ? arrivedList.filter(isOther).length : 0;
   const otherPicked = fullView && who === OTHER && otherCount > 0;
   const missingShown = otherPicked ? [] : picked ? missingList.filter((v) => assignments.get(v.plateNorm)?.uid === picked.uid) : missingList;
   const arrivedShown = otherPicked ? arrivedList.filter(isOther)
-    : picked ? arrivedList.filter((v) => { const x = visitBy.get(v.plateNorm); return !!x && washerOf(x) === picked.uid; }) : arrivedList;
+    : picked ? arrivedList.filter((v) => { const x = weekBy.get(v.plateNorm); return !!x && washerOf(x) === picked.uid; }) : arrivedList;
   const shown = tab === 'missing' ? missingShown : tab === 'arrived' ? arrivedShown : inServiceList;
   /** [haftalık toplam, günlere göre] — pazartesi sıfırlanır */
   const weekly = (uid: string, name: string | null): [string, string] | null => {
@@ -190,10 +200,13 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
                   <div className="sub" style={{ marginTop: 0 }}>{v.ownerName || '—'}</div>
                   {tab === 'service' && <div className="sub">{serviceDays(v)}</div>}
                   {admin && tab === 'missing' && assignments.get(v.plateNorm) && <div className="sub washer">→ {assignments.get(v.plateNorm)!.name}</div>}
-                  {tab === 'arrived' && visitBy.get(v.plateNorm) && (() => {
-                    const vis = visitBy.get(v.plateNorm)!;
+                  {tab === 'arrived' && weekBy.get(v.plateNorm) && (() => {
+                    const vis = weekBy.get(v.plateNorm)!;
+                    const earlier = vis.date !== date;
                     const who = vis.washedByName || washers.find((w) => w.uid === washerOf(vis))?.name || '—';
                     const at = vis.markedAt.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
+                    // haftanın önceki bir gününde yıkandıysa gün adıyla yalnız gösterilir (düzenleme o günün ekranından)
+                    if (earlier) return <div className="sub washer">{`${WD[weekdayOf(vis.date)]} · ${who} · ${at}`}</div>;
                     return admin && editable ? (
                       <select className="inline-select" aria-label={`${v.plate} yıkayan`} value={washerOf(vis)}
                         onChange={(e) => { const w = washers.find((x) => x.uid === e.target.value); if (w && user) store.setWasher(date, v.plateNorm, { uid: w.uid, name: w.name }, user.uid).catch(() => setMsg({ kind: 'warn', text: 'Yıkayan değiştirilemedi.' })); }}>
@@ -213,13 +226,13 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
                 {admin && editable && isToday && tab === 'service' && v.atServiceSince && (
                   <button className="btn small primary" onClick={() => toService(v, true)} aria-label={`${v.plate} servisten döndü`}>Servisten döndü</button>
                 )}
-                {admin && tab === 'arrived' && visitBy.get(v.plateNorm)?.hasPhoto && store.loadPhoto && (
-                  <button className="btn small" onClick={() => setViewing(v)} aria-label={`${v.plate} fotoğrafı`}><Icon name="camera" size={16} /></button>
+                {admin && tab === 'arrived' && weekBy.get(v.plateNorm)?.hasPhoto && store.loadPhoto && (
+                  <button className="btn small" onClick={() => setViewing({ v, d: weekBy.get(v.plateNorm)!.date })} aria-label={`${v.plate} fotoğrafı`}><Icon name="camera" size={16} /></button>
                 )}
-                {editable && tab === 'arrived' && store.moveVisit && (fullView || visitBy.get(v.plateNorm)?.markedBy === user?.uid) && (
+                {editable && tab === 'arrived' && store.moveVisit && visitBy.get(v.plateNorm) && (fullView || visitBy.get(v.plateNorm)?.markedBy === user?.uid) && (
                   <button className="btn small" onClick={() => setFixing(v)} aria-label={`${v.plate} plakasını düzelt`} title="Plakayı düzelt"><Icon name="edit" size={16} /></button>
                 )}
-                {editable && tab === 'arrived' && (fullView || visitBy.get(v.plateNorm)?.markedBy === user?.uid) && (
+                {editable && tab === 'arrived' && visitBy.get(v.plateNorm) && (fullView || visitBy.get(v.plateNorm)?.markedBy === user?.uid) && (
                   <button className="btn small" onClick={() => unmark(v)} aria-label="Geri al"><Icon name="undo" size={16} /></button>
                 )}
               </div>
@@ -236,14 +249,16 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
         <div className="hero">
           <Ring value={summary.expected ? summary.arrived / summary.expected : 0} />
           <div className="nums">
-            <div className="sr-only">{`${summary.arrived} / ${summary.expected} yıkandı`}</div>
+            <div className="muted">Bu hafta</div>
+            <div className="sr-only">{`Bu hafta ${summary.arrived} / ${summary.expected} yıkandı`}</div>
             <div className="stat g" aria-hidden="true"><b>{summary.arrived}</b><span>yıkandı</span></div>
             <div className="stat r" aria-hidden="true"><b>{summary.expected - summary.arrived}</b><span>yıkanmadı</span></div>
             {summary.inService > 0 && <div className="stat s"><b aria-hidden="true">{summary.inService}</b><span aria-hidden="true">serviste</span><span className="sr-only">{`${summary.inService} serviste`}</span></div>}
             <div className="muted">{`Toplam ${summary.expected} araç${summary.inService > 0 ? ' (serviste olanlar hariç)' : ''}`}</div>
-            {(visits ?? []).length > summary.arrived && (
-              <div className="muted">{`Ayrıca liste dışı ${(visits ?? []).length - summary.arrived} araç yıkandı · toplam ${(visits ?? []).length}`}</div>
+            {arrivedList.length > summary.arrived && (
+              <div className="muted">{`Ayrıca liste dışı ${arrivedList.length - summary.arrived} araç yıkandı · toplam ${arrivedList.length}`}</div>
             )}
+            <div className="muted">{`Bugün ${summary.washedToday} araç yıkandı`}</div>
           </div>
         </div>
       )}
@@ -279,10 +294,10 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
           {mySum && <div className="my-sum" role="status">{mySum[0]}{mySum[1] && <div className="my-sum-total">{mySum[1]}</div>}{myWeek && <WeekLine w={myWeek} />}</div>}
           {people.length > 0 && (
             <div className="chips" aria-label="Kişiye göre süz">
-              <button className={!picked && !otherPicked ? 'chip on' : 'chip'} aria-pressed={!picked && !otherPicked} onClick={() => setWho(null)}>{fullView ? `Herkes (${(visits ?? []).length})` : 'Herkes'}</button>
+              <button className={!picked && !otherPicked ? 'chip on' : 'chip'} aria-pressed={!picked && !otherPicked} onClick={() => setWho(null)}>{fullView ? `Herkes (${arrivedList.length})` : 'Herkes'}</button>
               {people.map((p) => (
                 <button key={p.uid} className={picked?.uid === p.uid ? 'chip on' : 'chip'} aria-pressed={picked?.uid === p.uid}
-                  onClick={() => setWho(p.uid)}>{`${p.label} (${washedBy(p.uid)})`}</button>
+                  onClick={() => setWho(p.uid)}>{`${p.label} (${weekCount(p.uid)})`}</button>
               ))}
               {otherCount > 0 && (
                 <button className={otherPicked ? 'chip on' : 'chip'} aria-pressed={otherPicked}
@@ -321,7 +336,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
       )}
       {editable && !day.holiday && <CameraButton onPhoto={setPhoto} />}
       {assigning && <AssignSheet date={date} vehicles={missingList} onClose={() => setAssigning(false)} />}
-      {viewing && <PhotoView date={date} vehicle={viewing} onClose={() => setViewing(null)} />}
+      {viewing && <PhotoView date={viewing.d} vehicle={viewing.v} onClose={() => setViewing(null)} />}
       {fixing && user && store.moveVisit && (
         <FixPlateSheet from={fixing.plateNorm} date={date} vehicles={vehicles ?? []} washed={arrivedSet} onClose={() => setFixing(null)}
           onMove={async (to) => {

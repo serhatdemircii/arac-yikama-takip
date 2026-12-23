@@ -12,7 +12,7 @@ function firstValue<T>(watch: (cb: (v: T) => void) => () => void): T {
 describe('Bugün ekranı', () => {
   it('sayaç yıkanan/beklenen gösterir', async () => {
     await renderWithStore(<Today />);
-    expect(await screen.findByText('70 / 100 yıkandı')).toBeInTheDocument();
+    expect(await screen.findByText('Bu hafta 70 / 100 yıkandı')).toBeInTheDocument();
     expect(screen.getByText('Toplam 100 araç')).toBeInTheDocument();
     expect(screen.queryByText(/bekleniyor/)).toBeNull();
   });
@@ -29,7 +29,7 @@ describe('Bugün ekranı', () => {
     await user.clear(input);
     await user.type(input, `${target.plate.toLowerCase()}{Enter}`);
     await completeWashCheck(user);
-    expect(await screen.findByText('71 / 100 yıkandı')).toBeInTheDocument();
+    expect(await screen.findByText('Bu hafta 71 / 100 yıkandı')).toBeInTheDocument();
     expect(input).toHaveValue('');
   });
 
@@ -39,11 +39,11 @@ describe('Bugün ekranı', () => {
       plateNorm: '06ZZ999', plate: '06 ZZ 999', ownerName: 'X', ownerPhone: '', note: '',
       washDays: [5], active: true, createdDate: '2026-12-01', deactivatedDate: null,
     });
-    expect(await screen.findByText('70 / 101 yıkandı')).toBeInTheDocument();
+    expect(await screen.findByText('Bu hafta 70 / 101 yıkandı')).toBeInTheDocument();
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('Plaka yazın'), '06zz999{Enter}');
     await completeWashCheck(user);
-    expect(await screen.findByText('71 / 101 yıkandı')).toBeInTheDocument();
+    expect(await screen.findByText('Bu hafta 71 / 101 yıkandı')).toBeInTheDocument();
   });
 
   it('serviste olan plakada uyarır, sayılara katmaz', async () => {
@@ -55,7 +55,7 @@ describe('Bugün ekranı', () => {
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('Plaka yazın'), '06zz999{Enter}');
     expect(await screen.findByText('Bu araç serviste.')).toBeInTheDocument();
-    expect(screen.getByText('70 / 100 yıkandı')).toBeInTheDocument();
+    expect(screen.getByText('Bu hafta 70 / 100 yıkandı')).toBeInTheDocument();
     expect(screen.getByText('1 serviste')).toBeInTheDocument();
     expect(screen.getByText('Toplam 100 araç (serviste olanlar hariç)')).toBeInTheDocument();
   });
@@ -84,13 +84,13 @@ describe('Serviste', () => {
     await user.click(await screen.findByRole('button', { name: `${target.plate} servise gönder` }));
     expect(confirm).toHaveBeenCalled();
     confirm.mockRestore();
-    expect(await screen.findByText('70 / 99 yıkandı')).toBeInTheDocument();
+    expect(await screen.findByText('Bu hafta 70 / 99 yıkandı')).toBeInTheDocument();
     expect(screen.getByText('1 serviste')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Serviste (1)' }));
     expect(screen.getByText(target.plate)).toBeInTheDocument();
     expect(screen.getByText('Bugün servise gitti')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: `${target.plate} servisten döndü` }));
-    expect(await screen.findByText('70 / 100 yıkandı')).toBeInTheDocument();
+    expect(await screen.findByText('Bu hafta 70 / 100 yıkandı')).toBeInTheDocument();
     expect(screen.queryByText('1 serviste')).toBeNull();
   });
 

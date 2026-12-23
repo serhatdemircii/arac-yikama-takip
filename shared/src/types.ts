@@ -35,7 +35,7 @@ export interface WasherStat {
   busiestDate: string | null; busiestCount: number;
 }
 export interface DayInfo { date: string; holiday: boolean; }
-export interface DaySummary { date: string; expected: number; arrived: number; missing: string[]; holiday: boolean; inService: number; }
+export interface DaySummary { date: string; expected: number; arrived: number; missing: string[]; holiday: boolean; inService: number; washedToday: number; }
 export interface VehicleStat {
   plateNorm: string; plate: string; ownerName: string;
   expected: number; arrived: number; missed: number; rate: number;

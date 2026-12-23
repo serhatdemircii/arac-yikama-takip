@@ -35,7 +35,7 @@ try {
     await check.getByRole('button', { name: 'Yıkamayı tamamla' }).click();
     await check.waitFor({ state: 'detached' });
   }
-  await staff.getByText('3 / 100 yıkandı').waitFor();
+  await staff.getByText('Bu hafta 3 / 100 yıkandı').waitFor();
   assert.equal(await staff.getByRole('link', { name: 'Raporlar' }).count(), 0, 'personel Raporlar sekmesini görmemeli');
   console.log('✓ personel 3 aracı işaretledi');
 
@@ -46,10 +46,11 @@ try {
   await admin.getByLabel('Şifre').fill('gizli123');
   await admin.getByRole('button', { name: 'Giriş yap' }).click();
   await admin.getByRole('link', { name: 'Raporlar' }).click();
-  await admin.getByText('Toplam yıkanma oranı').waitFor();
+  await admin.getByText('Haftalık yıkanma oranı').waitFor();
+  await admin.getByRole('button', { name: 'Günlük' }).click();
   const row = admin.getByRole('row').filter({ has: admin.getByRole('link') }).first();
-  assert.match(await row.innerText(), /100\s+3\s+97/);
-  console.log('✓ yetkili raporda 100 / 3 / 97 gördü');
+  assert.match(await row.innerText(), /3\s+3\/100\s+97/);
+  console.log('✓ yetkili raporda bugün 3 yıkama, hafta 3/100, 97 kalan gördü');
 
   // Gün sonu: özet ve bildirim
   await db.doc('settings/app').set({ notifyTime: '00:00' });
@@ -59,7 +60,7 @@ try {
   assert.equal(result, 'sent');
   const day = (await db.doc(`days/${today}`).get()).data();
   assert.equal(day.summary.missing.length, 97);
-  assert.equal(sent[0].notification.body, 'Bugün 97 araç yıkanmadı (3/100 yıkandı).');
+  assert.equal(sent[0].notification.body, 'Bu hafta 3/100 araç yıkandı, 97 araç kaldı. Bugün 3 araç yıkandı.');
   console.log('✓ gün sonu: 97 yıkanmayan, bildirim metni doğru');
 
   await browser.close();

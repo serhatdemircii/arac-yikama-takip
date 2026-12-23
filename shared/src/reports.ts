@@ -1,33 +1,44 @@
-import { expectedVehicles, isActiveOn, isInService } from './schedule';
+import { expectedVehicles, isActiveOn, isInService, weekStart } from './schedule';
 import { formatPlate } from './plate';
 import type { DayInfo, DaySummary, OwnerStat, Vehicle, VehicleStat, Visit, Washer, WasherStat } from './types';
 
 const rateOf = (expected: number, arrived: number) => (expected === 0 ? 1 : arrived / expected);
 
-function arrivedSet(visits: Visit[]): Set<string> {
-  return new Set(visits.map((v) => `${v.date}_${v.plateNorm}`));
-}
-
+/**
+ * Günün durumu, haftalık: her araç haftada bir kez yıkanır, sayaç pazartesi sıfırlanır.
+ * `visits` haftanın önceki günlerini de içerebilir; pazartesiden bu güne kadarki kayıtlar sayılır.
+ */
 export function summarizeDay(vehicles: Vehicle[], day: DayInfo, visits: Visit[]): DaySummary {
-  const seen = arrivedSet(visits);
+  const from = weekStart(day.date);
+  const seen = new Set(visits.filter((v) => v.date >= from && v.date <= day.date).map((v) => v.plateNorm));
   const expected = expectedVehicles(vehicles, day);
-  const missing = expected.filter((v) => !seen.has(`${day.date}_${v.plateNorm}`)).map((v) => v.plateNorm);
+  const missing = expected.filter((v) => !seen.has(v.plateNorm)).map((v) => v.plateNorm);
   const inService = day.holiday ? 0 : vehicles.filter((v) => isActiveOn(v, day.date) && isInService(v, day.date)).length;
-  return { date: day.date, expected: expected.length, arrived: expected.length - missing.length, missing, holiday: day.holiday, inService };
+  const washedToday = visits.filter((v) => v.date === day.date).length;
+  return { date: day.date, expected: expected.length, arrived: expected.length - missing.length, missing, holiday: day.holiday, inService, washedToday };
 }
 
+/**
+ * Araç başına haftalık durum: dönemdeki her hafta (pazartesi başlar) araç bir kez beklenir —
+ * o haftanın dönem içindeki tatil olmayan bir gününde etkin ve serviste değilse. O hafta yıkandıysa sayılır.
+ */
 export function periodReport(vehicles: Vehicle[], days: DayInfo[], visits: Visit[]): VehicleStat[] {
-  const seen = arrivedSet(visits);
+  const weeks = new Map<string, DayInfo[]>();
+  for (const d of days) { const w = weekStart(d.date); weeks.set(w, [...(weeks.get(w) ?? []), d]); }
   const stats = new Map<string, VehicleStat>();
-  for (const day of days) {
-    for (const v of expectedVehicles(vehicles, day)) {
+  for (const [, wdays] of weeks) {
+    const dates = new Set(wdays.map((d) => d.date));
+    const seen = new Set(visits.filter((v) => dates.has(v.date)).map((v) => v.plateNorm));
+    const due = new Map<string, Vehicle>();
+    for (const d of wdays) for (const v of expectedVehicles(vehicles, d)) due.set(v.plateNorm, v);
+    for (const v of due.values()) {
       let s = stats.get(v.plateNorm);
       if (!s) {
         s = { plateNorm: v.plateNorm, plate: v.plate, ownerName: v.ownerName, expected: 0, arrived: 0, missed: 0, rate: 1 };
         stats.set(v.plateNorm, s);
       }
       s.expected++;
-      if (seen.has(`${day.date}_${v.plateNorm}`)) s.arrived++;
+      if (seen.has(v.plateNorm)) s.arrived++;
       else s.missed++;
     }
   }

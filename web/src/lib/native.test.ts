@@ -24,8 +24,8 @@ describe('gün sonu bildirimlerini cihazla eşitleme', () => {
     await syncEndOfDay({ vehicles: [car], visits: [], holidays: [], settings: { notifyTime: '18:00', checklist: [] } }, new Date('2026-12-22T10:00:00+03:00'), api, 2);
     expect(calls.cancelled).toEqual([20261201]);
     expect(calls.scheduled).toEqual([
-      { id: 20261222, body: 'Bugün 1 araç yıkanmadı (0/1 yıkandı).', url: '/gun/2026-12-22' },
-      { id: 20261223, body: 'Bugün 1 araç yıkanmadı (0/1 yıkandı).', url: '/gun/2026-12-23' },
+      { id: 20261222, body: 'Bu hafta 0/1 araç yıkandı, 1 araç kaldı. Bugün 0 araç yıkandı.', url: '/gun/2026-12-22' },
+      { id: 20261223, body: 'Bu hafta 0/1 araç yıkandı, 1 araç kaldı. Bugün 0 araç yıkandı.', url: '/gun/2026-12-23' },
     ]);
   });
   it('planlanacak bildirim yoksa hiçbir şey kurmaz', async () => {

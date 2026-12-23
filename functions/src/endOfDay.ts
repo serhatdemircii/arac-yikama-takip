@@ -1,6 +1,6 @@
 import { FieldValue, type Firestore, Timestamp } from 'firebase-admin/firestore';
 import type { Messaging } from 'firebase-admin/messaging';
-import { istanbulDate, istanbulTime } from '../../shared/src/schedule';
+import { istanbulDate, istanbulTime, weekStart } from '../../shared/src/schedule';
 import { summarizeDay } from '../../shared/src/reports';
 import type { Vehicle, Visit } from '../../shared/src/types';
 import { DEFAULT_NOTIFY_TIME, NOTIFY_TITLE, notificationBody } from '../../shared/src/notify';
@@ -18,7 +18,8 @@ export async function runEndOfDay(db: Firestore, messaging: Messenger, now: Date
 
   const [vehiclesSnap, visitsSnap] = await Promise.all([
     db.collection('vehicles').get(),
-    db.collection('visits').where('date', '==', date).get(),
+    // haftalık özet: pazartesiden bugüne kadarki yıkamalar
+    db.collection('visits').where('date', '>=', weekStart(date)).where('date', '<=', date).get(),
   ]);
   const vehicles = vehiclesSnap.docs.map((d) => d.data() as Vehicle);
   const visits = visitsSnap.docs.map((d) => {

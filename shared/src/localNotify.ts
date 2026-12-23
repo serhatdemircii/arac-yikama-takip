@@ -21,7 +21,7 @@ export function planEndOfDay(input: {
     const date = addDays(today, i);
     const at = new Date(`${date}T${notifyTime}:00+03:00`);
     if (at <= now || holidays.includes(date)) continue;
-    const summary = summarizeDay(vehicles, { date, holiday: false }, visits.filter((v) => v.date === date));
+    const summary = summarizeDay(vehicles, { date, holiday: false }, visits);
     if (summary.expected === 0) continue;
     out.push({ id: dayKeyOf(date), date, at, body: notificationBody(summary) });
   }
