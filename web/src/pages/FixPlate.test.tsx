@@ -81,4 +81,41 @@ describe('Yanlış girilen plakayı düzeltme', () => {
     expect(await screen.findByText(`${wrong.plate} → ${right.plate} olarak düzeltildi.`)).toBeInTheDocument();
     expect(visits(store).some((v) => v.plateNorm === right.plateNorm)).toBe(true);
   });
+
+  it('aynı plaka yazılınca ne yapılacağı açıklanır', async () => {
+    const store = await renderWithStore(<Today />, 'personel');
+    const [wrong] = missing(store);
+    await store.markArrived(DATE, wrong.plateNorm, ME.uid, ME, { km: 1, checks: [] });
+    const { user, dialog } = await openFix(wrong.plate);
+    await user.type(within(dialog).getByLabelText('Doğru plaka'), wrong.plate);
+    await user.click(within(dialog).getByRole('button', { name: 'Düzelt' }));
+    expect(within(dialog).getByText(`Kutuya ${wrong.plate} yerine aracın doğru plakasını yazın.`)).toBeInTheDocument();
+  });
+
+  it('yönetici: doğru plaka kayıtlı değilse aracın plakası değiştirilir, yıkamalar taşınır', async () => {
+    const store = await renderWithStore(<Today />, 'yetkili');
+    const vs = first<Vehicle[]>((cb) => store.watchVehicles(cb));
+    const wrong = vs.find((v) => v.plateNorm === visits(store)[0].plateNorm)!;
+    const { user, dialog } = await openFix(wrong.plate);
+    await user.type(within(dialog).getByLabelText('Doğru plaka'), '34 ZZ 9876');
+    await user.click(within(dialog).getByRole('button', { name: 'Düzelt' }));
+    expect(within(dialog).getByText(/34 ZZ 9876 kayıtlı değil/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Aracın plakasını 34 ZZ 9876 yap' }));
+    expect(await screen.findByText(`${wrong.plate} → 34 ZZ 9876 olarak düzeltildi.`)).toBeInTheDocument();
+    const after = first<Vehicle[]>((cb) => store.watchVehicles(cb));
+    expect(after.some((v) => v.plateNorm === wrong.plateNorm)).toBe(false);
+    expect(after.find((v) => v.plateNorm === '34ZZ9876')).toMatchObject({ ownerName: wrong.ownerName });
+    expect(visits(store).some((v) => v.plateNorm === '34ZZ9876')).toBe(true);
+  });
+
+  it('personele araç plakasını değiştirme önerilmez', async () => {
+    const store = await renderWithStore(<Today />, 'personel');
+    const [wrong] = missing(store);
+    await store.markArrived(DATE, wrong.plateNorm, ME.uid, ME, { km: 1, checks: [] });
+    const { user, dialog } = await openFix(wrong.plate);
+    await user.type(within(dialog).getByLabelText('Doğru plaka'), '34 ZZ 9876');
+    await user.click(within(dialog).getByRole('button', { name: 'Düzelt' }));
+    expect(within(dialog).getByText('Bu plaka kayıtlı değil.')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /Aracın plakasını/ })).toBeNull();
+  });
 });

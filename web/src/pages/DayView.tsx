@@ -346,7 +346,14 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
             if (fixing.d !== date) setPastWeek((p) => (p ?? []).map((x) => x.date === fixing.d && x.plateNorm === fixing.v.plateNorm ? { ...x, plateNorm: to.plateNorm } : x));
             setFixing(null);
             setMsg({ kind: 'ok', text: `${formatPlate(fixing.v.plateNorm)} → ${to.plate} olarak düzeltildi.` });
-          }} />
+          }}
+          onRenameVehicle={admin && store.renameVehicle && (vehicles ?? []).some((x) => x.plateNorm === fixing.v.plateNorm) ? async (to) => {
+            const old = (vehicles ?? []).find((x) => x.plateNorm === fixing.v.plateNorm)!;
+            await store.renameVehicle!(old.plateNorm, { ...old, plateNorm: to, plate: formatPlate(to) });
+            setPastWeek((p) => (p ?? []).map((x) => x.plateNorm === old.plateNorm ? { ...x, plateNorm: to } : x));
+            setFixing(null);
+            setMsg({ kind: 'ok', text: `${old.plate} → ${formatPlate(to)} olarak düzeltildi.` });
+          } : undefined} />
       )}
       {photo && vehicles && (
         <ScanSheet photo={photo} date={date} isToday={isToday} expected={expected} vehicles={vehicles} arrived={arrivedSet}
