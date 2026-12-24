@@ -34,7 +34,7 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
   const [tab, setTab] = useState<'missing' | 'arrived' | 'service'>('missing');
   // kişiye göre süzme: seçili yıkayanın yıkadıkları ve kalan atananları
   const [who, setWho] = useState<string | null>(null);
-  const [fixing, setFixing] = useState<Vehicle | null>(null);
+  const [fixing, setFixing] = useState<{ v: Vehicle; d: string } | null>(null);
   // haftalık sayaç: pazartesiden dünkü güne kadarki kayıtlar bir kez yüklenir, bugünkü canlı kayıtlarla toplanır
   const [pastWeek, setPastWeek] = useState<Visit[] | null>(null);
   useEffect(() => {
@@ -229,8 +229,10 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
                 {admin && tab === 'arrived' && weekBy.get(v.plateNorm)?.hasPhoto && store.loadPhoto && (
                   <button className="btn small" onClick={() => setViewing({ v, d: weekBy.get(v.plateNorm)!.date })} aria-label={`${v.plate} fotoğrafı`}><Icon name="camera" size={16} /></button>
                 )}
-                {editable && tab === 'arrived' && store.moveVisit && visitBy.get(v.plateNorm) && (fullView || visitBy.get(v.plateNorm)?.markedBy === user?.uid) && (
-                  <button className="btn small" onClick={() => setFixing(v)} aria-label={`${v.plate} plakasını düzelt`} title="Plakayı düzelt"><Icon name="edit" size={16} /></button>
+                {editable && tab === 'arrived' && store.moveVisit && weekBy.get(v.plateNorm) && (visitBy.get(v.plateNorm)
+                  ? (fullView || visitBy.get(v.plateNorm)?.markedBy === user?.uid)
+                  : admin) && (
+                  <button className="btn small" onClick={() => setFixing({ v, d: weekBy.get(v.plateNorm)!.date })} aria-label={`${v.plate} plakasını düzelt`} title="Plakayı düzelt"><Icon name="edit" size={16} /></button>
                 )}
                 {editable && tab === 'arrived' && visitBy.get(v.plateNorm) && (fullView || visitBy.get(v.plateNorm)?.markedBy === user?.uid) && (
                   <button className="btn small" onClick={() => unmark(v)} aria-label="Geri al"><Icon name="undo" size={16} /></button>
@@ -338,11 +340,12 @@ export function DayView({ date, editable, isToday }: { date: string; editable: b
       {assigning && <AssignSheet date={date} vehicles={missingList} onClose={() => setAssigning(false)} />}
       {viewing && <PhotoView date={viewing.d} vehicle={viewing.v} onClose={() => setViewing(null)} />}
       {fixing && user && store.moveVisit && (
-        <FixPlateSheet from={fixing.plateNorm} date={date} vehicles={vehicles ?? []} washed={arrivedSet} onClose={() => setFixing(null)}
+        <FixPlateSheet from={fixing.v.plateNorm} date={fixing.d} vehicles={vehicles ?? []} washed={new Set(weekBy.keys())} onClose={() => setFixing(null)}
           onMove={async (to) => {
-            await store.moveVisit!(date, fixing.plateNorm, to.plateNorm, user.uid);
+            await store.moveVisit!(fixing.d, fixing.v.plateNorm, to.plateNorm, user.uid);
+            if (fixing.d !== date) setPastWeek((p) => (p ?? []).map((x) => x.date === fixing.d && x.plateNorm === fixing.v.plateNorm ? { ...x, plateNorm: to.plateNorm } : x));
             setFixing(null);
-            setMsg({ kind: 'ok', text: `${formatPlate(fixing.plateNorm)} → ${to.plate} olarak düzeltildi.` });
+            setMsg({ kind: 'ok', text: `${formatPlate(fixing.v.plateNorm)} → ${to.plate} olarak düzeltildi.` });
           }} />
       )}
       {photo && vehicles && (

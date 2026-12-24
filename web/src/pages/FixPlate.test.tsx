@@ -57,7 +57,7 @@ describe('Yanlış girilen plakayı düzeltme', () => {
     await user.clear(input);
     await user.type(input, already.plateNorm);
     await user.click(within(dialog).getByRole('button', { name: 'Düzelt' }));
-    expect(within(dialog).getByText('Bu araç bugün zaten yıkandı olarak işaretli.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Bu araç bu hafta zaten yıkandı olarak işaretli.')).toBeInTheDocument();
     expect(visits(store).some((v) => v.plateNorm === wrong.plateNorm)).toBe(true);
   });
 

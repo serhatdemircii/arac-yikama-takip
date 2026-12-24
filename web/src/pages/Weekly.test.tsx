@@ -39,10 +39,38 @@ describe('Haftalık yıkama düzeni', () => {
     await user.click(screen.getByRole('button', { name: 'Yıkananlar (71)' }));
     const row = screen.getByText(mon.plate).closest('.item') as HTMLElement;
     expect(within(row).getByText(/^Pzt · Ali Kaya · /)).toBeInTheDocument();
-    // önceki günün kaydı bugünün ekranından geri alınmaz / düzeltilmez
+    // önceki günün kaydı bugünün ekranından geri alınmaz
     expect(within(row).queryByRole('button', { name: 'Geri al' })).toBeNull();
-    expect(within(row).queryByRole('button', { name: `${mon.plate} plakasını düzelt` })).toBeNull();
     expect(screen.getByRole('button', { name: 'Ali Kaya (13)' })).toBeInTheDocument();
+  });
+
+  it('yetkili önceki günün yanlış plakasını düzeltir; kayıt o günün tarihiyle taşınır', async () => {
+    const { store, mon } = await setup('yetkili');
+    const vs = first<Vehicle[]>((cb) => store.watchVehicles(cb));
+    const done = new Set(first<Visit[]>((cb) => store.watchVisits(TUE, cb)).map((v) => v.plateNorm));
+    const free = expectedVehicles(vs, { date: TUE, holiday: false }).find((v) => !done.has(v.plateNorm) && v.plateNorm !== mon.plateNorm)!;
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Yıkananlar (71)' }));
+    await user.click(screen.getByRole('button', { name: `${mon.plate} plakasını düzelt` }));
+    const dialog = screen.getByRole('dialog', { name: 'Plakayı düzelt' });
+    // bu hafta yıkanmış araca taşınmaz
+    await user.type(within(dialog).getByLabelText('Doğru plaka'), [...done][0]);
+    await user.click(within(dialog).getByRole('button', { name: 'Düzelt' }));
+    expect(within(dialog).getByText('Bu araç bu hafta zaten yıkandı olarak işaretli.')).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText('Doğru plaka'));
+    await user.type(within(dialog).getByLabelText('Doğru plaka'), free.plate);
+    await user.click(within(dialog).getByRole('button', { name: 'Düzelt' }));
+    expect(await screen.findByText(`${mon.plate} → ${free.plate} olarak düzeltildi.`)).toBeInTheDocument();
+    const monVisits = first<Visit[]>((cb) => store.watchVisits(MON, cb));
+    expect(monVisits.map((v) => v.plateNorm)).toEqual([free.plateNorm]);
+  });
+
+  it('personel önceki günün kaydını düzeltemez', async () => {
+    const { store } = await setup('personel');
+    void store;
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Yıkananlar/ }));
+    expect(screen.queryByText(/^Pzt · /)?.closest('.item')?.querySelector('[aria-label$="plakasını düzelt"]') ?? null).toBeNull();
   });
 
   it('raporlar: haftalık sekmede bu haftanın kaç aracı yıkandığı ve yıkama sayısı görünür', async () => {

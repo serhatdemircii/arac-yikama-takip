@@ -19,7 +19,7 @@ export function FixPlateSheet({ from, date, vehicles, washed, onMove, onClose }:
     if (!to) return setErr('Doğru plakayı yazın.');
     if (to === from) return setErr('Bu zaten aynı plaka.');
     if (!v) return setErr('Bu plaka kayıtlı değil.');
-    if (washed.has(to)) return setErr('Bu araç bugün zaten yıkandı olarak işaretli.');
+    if (washed.has(to)) return setErr('Bu araç bu hafta zaten yıkandı olarak işaretli.');
     if (isActiveOn(v, date) && isInService(v, date)) return setErr('Bu araç serviste.');
     if (!isExpected(v, date)) return setErr('Bu araç pasif.');
     setBusy(true);

@@ -120,6 +120,14 @@ describe('Firebase veri katmanı (kartsız)', () => {
     await boss.markArrived(today, '35XYZ202', bossUser.uid, undefined, { km: 1, checks: [] });
     await expect(ali.moveVisit!(today, '35XYZ201', '35XYZ202', me.uid)).rejects.toThrow('zaten yıkandı');
     await expect(ali.moveVisit!(today, '35XYZ202', '35XYZ200', me.uid)).rejects.toThrow();
+    // yönetici haftanın önceki bir gününe ait kaydı da düzeltir
+    const yesterday = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10);
+    await boss.markArrived(yesterday, '35XYZ200', bossUser.uid, undefined, { km: 5, checks: [], photo: jpg });
+    await expect(ali.moveVisit!(yesterday, '35XYZ200', '35XYZ202', me.uid)).rejects.toThrow();
+    await boss.moveVisit!(yesterday, '35XYZ200', '35XYZ202', bossUser.uid);
+    const past = await boss.loadRange(yesterday, yesterday);
+    expect(past.visits.filter((x) => x.plateNorm.startsWith('35XYZ20')).map((x) => [x.plateNorm, x.km])).toEqual([['35XYZ202', 5]]);
+    expect(await boss.loadPhoto!(yesterday, '35XYZ202')).toBe(jpg);
     await boss.deleteVehicles(['35XYZ200', '35XYZ201', '35XYZ202']);
 
     // okuma ekranından kayıtsız araç: personel yeni aracı kendi adıyla ekler, var olanı değiştiremez
