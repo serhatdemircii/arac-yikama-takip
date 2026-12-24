@@ -87,3 +87,11 @@ export function reactivate(v: Vehicle, today: string): Vehicle {
   if (v.deactivatedDate && v.deactivatedDate < today) periods.push({ from: v.deactivatedDate, to: addDays(today, -1) });
   return { ...v, active: true, deactivatedDate: null, inactivePeriods: periods };
 }
+
+/** Aynı aracın iki kaydı birleşirken hedef kayıt kalır; boş alanları eski kayıttan doldurulur, eski aktifse hedef de aktif olur. */
+export function mergeInto(old: Vehicle, target: Vehicle, today: string): Vehicle {
+  const base = !target.active && old.active ? reactivate(target, today) : target;
+  return { ...base, ownerName: base.ownerName || old.ownerName, ownerPhone: base.ownerPhone || old.ownerPhone, note: base.note || old.note,
+    ...(base.lastServiceKm == null && old.lastServiceKm != null ? { lastServiceKm: old.lastServiceKm } : {}),
+    ...(base.serviceIntervalKm == null && old.serviceIntervalKm != null ? { serviceIntervalKm: old.serviceIntervalKm } : {}) };
+}

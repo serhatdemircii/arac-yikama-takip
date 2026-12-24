@@ -38,6 +38,8 @@ export interface DataStore {
   saveVehicle(v: Vehicle): Promise<void>;
   /** Yanlış girilmiş plakayı düzeltir: araç ve geçmiş yıkama kayıtları (fotoğraflar dahil) yeni plakaya taşınır */
   renameVehicle?(oldPlate: string, v: Vehicle): Promise<void>;
+  /** Aynı araç iki plakayla girildiyse: eski kaydın yıkama/fotoğrafları hedefe taşınır, eski araç silinir */
+  mergeVehicles?(oldPlate: string, targetPlate: string): Promise<void>;
   deactivateVehicle(plateNorm: string, today: string): Promise<void>;
   reactivateVehicle(plateNorm: string, today: string): Promise<void>;
   importVehicles(vs: Vehicle[]): Promise<void>;

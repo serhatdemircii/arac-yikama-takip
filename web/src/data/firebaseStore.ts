@@ -7,7 +7,7 @@ import {
   arrayRemove, arrayUnion, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getDoc, getDocs, getFirestore, initializeFirestore, onSnapshot,
   persistentLocalCache, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch, type Firestore,
 } from 'firebase/firestore';
-import { dayKeyOf, DEFAULT_CHECKLIST, DEFAULT_NOTIFY_TIME, loginEmail, normalizePhone, reactivate } from '@ayt/shared';
+import { dayKeyOf, DEFAULT_CHECKLIST, DEFAULT_NOTIFY_TIME, istanbulDate, loginEmail, mergeInto, normalizePhone, reactivate } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit } from '@ayt/shared';
 import type { DataStore, Settings, WashDetails, WasherRef } from './store';
 import { enableFcmPush, rememberToken, savedToken } from '../lib/push';
@@ -186,6 +186,28 @@ export function createFirebaseStore(config: FirebaseOptions, opts: FirebaseStore
       }
       const b = writeBatch(db);
       b.set(doc(db, 'vehicles', v.plateNorm), v);
+      b.delete(doc(db, 'vehicles', old));
+      await b.commit();
+    },
+    async mergeVehicles(old, target) {
+      const [oldV, targetV] = await Promise.all([getDoc(doc(db, 'vehicles', old)), getDoc(doc(db, 'vehicles', target))]);
+      if (!oldV.exists() || !targetV.exists()) throw new Error('Araç bulunamadı.');
+      const [visits, photos, tVisits, tPhotos] = await Promise.all([old, old, target, target].map((p, i) =>
+        getDocs(query(collection(db, i % 2 ? 'fotolar' : 'visits'), where('plateNorm', '==', p)))));
+      const taken = new Set([...tVisits.docs, ...tPhotos.docs].map((d) => d.ref.path));
+      // hedefte o günün kaydı yoksa taşınır; varsa hedefteki kalır
+      const moves = [...visits.docs.map((d) => ['visits', d] as const), ...photos.docs.map((d) => ['fotolar', d] as const)];
+      for (let i = 0; i < moves.length; i += 200) {
+        const b = writeBatch(db);
+        for (const [col, d] of moves.slice(i, i + 200)) {
+          const to = doc(db, col, `${d.data().date as string}_${target}`);
+          if (!taken.has(to.path)) b.set(to, { ...d.data(), plateNorm: target });
+          b.delete(d.ref);
+        }
+        await b.commit();
+      }
+      const b = writeBatch(db);
+      b.set(doc(db, 'vehicles', target), mergeInto(oldV.data() as Vehicle, targetV.data() as Vehicle, istanbulDate(new Date())));
       b.delete(doc(db, 'vehicles', old));
       await b.commit();
     },

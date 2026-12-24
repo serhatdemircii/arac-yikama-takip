@@ -103,7 +103,8 @@ export function Vehicles() {
         <Modal title={editing === 'new' ? 'Araç ekle' : 'Aracı düzenle'} onClose={() => setEditing(null)}>
           <VehicleForm vehicle={editing === 'new' ? undefined : editing} vehicles={vehicles} today={today}
             onSave={(v) => store.saveVehicle(v)} onClose={() => setEditing(null)}
-            onRename={store.renameVehicle ? (old, v) => store.renameVehicle!(old, v) : undefined} />
+            onRename={store.renameVehicle ? (old, v) => store.renameVehicle!(old, v) : undefined}
+            onMerge={store.mergeVehicles ? (old, target) => store.mergeVehicles!(old, target) : undefined} />
           {editing !== 'new' && (
             <button className="btn block" style={{ marginBottom: 8 }} onClick={async () => {
               await store.saveVehicle(editing.atServiceSince ? returnFromService(editing, today) : sendToService(editing, today));

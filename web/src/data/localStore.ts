@@ -1,4 +1,4 @@
-import { dayKeyOf, DEFAULT_CHECKLIST, DEFAULT_NOTIFY_TIME, reactivate } from '@ayt/shared';
+import { dayKeyOf, DEFAULT_CHECKLIST, DEFAULT_NOTIFY_TIME, istanbulDate, mergeInto, reactivate } from '@ayt/shared';
 import type { DayInfo, Vehicle, Visit, Washer } from '@ayt/shared';
 import type { AppUser, DataStore, LocalState, Settings, Unsub } from './store';
 
@@ -150,6 +150,14 @@ export async function createLocalStore(opts: {
       if (state.vehicles.some((x) => x.plateNorm === v.plateNorm)) throw new Error('Bu plaka zaten kayıtlı');
       state.vehicles = [...state.vehicles.filter((x) => x.plateNorm !== old), v];
       state.visits = state.visits.map((x) => x.plateNorm === old ? { ...x, plateNorm: v.plateNorm } : x);
+      await save();
+    },
+    async mergeVehicles(old, target) {
+      const o = state.vehicles.find((x) => x.plateNorm === old); const t = state.vehicles.find((x) => x.plateNorm === target);
+      if (!o || !t) throw new Error('Araç bulunamadı.');
+      const has = new Set(state.visits.filter((x) => x.plateNorm === target).map((x) => x.date));
+      state.visits = state.visits.filter((x) => !(x.plateNorm === old && has.has(x.date))).map((x) => x.plateNorm === old ? { ...x, plateNorm: target } : x);
+      state.vehicles = [...state.vehicles.filter((x) => x.plateNorm !== old && x.plateNorm !== target), mergeInto(o, t, istanbulDate(clock()))];
       await save();
     },
     async deleteVehicles(plates) {

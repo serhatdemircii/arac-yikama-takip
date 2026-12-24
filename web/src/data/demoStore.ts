@@ -1,5 +1,5 @@
 import {
-  addDays, dayKeyOf, DEFAULT_CHECKLIST, formatPlate, istanbulDate, notificationBody, NOTIFY_TITLE, reactivate, summarizeDay, weekdayOf, weekStart,
+  addDays, dayKeyOf, DEFAULT_CHECKLIST, formatPlate, istanbulDate, mergeInto, notificationBody, NOTIFY_TITLE, reactivate, summarizeDay, weekdayOf, weekStart,
 } from '@ayt/shared';
 import type { DayInfo, Role, Vehicle, Visit, Weekday } from '@ayt/shared';
 import { normalizePhone } from '@ayt/shared';
@@ -160,6 +160,16 @@ export function createDemoStore(
       state.visits = state.visits.map((x) => x.plateNorm === old ? { ...x, plateNorm: v.plateNorm } : x);
       for (const [k, d] of [...photos]) if (k.endsWith(`_${old}`)) { photos.delete(k); photos.set(`${k.slice(0, 10)}_${v.plateNorm}`, d); }
       for (const m of assignments.values()) { const w = m.get(old); if (w) { m.delete(old); m.set(v.plateNorm, w); } }
+      save();
+    },
+    async mergeVehicles(old, target) {
+      const o = state.vehicles.find((x) => x.plateNorm === old); const t = state.vehicles.find((x) => x.plateNorm === target);
+      if (!o || !t) throw new Error('Araç bulunamadı.');
+      const has = new Set(state.visits.filter((x) => x.plateNorm === target).map((x) => x.date));
+      state.visits = state.visits.filter((x) => !(x.plateNorm === old && has.has(x.date))).map((x) => x.plateNorm === old ? { ...x, plateNorm: target } : x);
+      for (const [k, d] of [...photos]) if (k.endsWith(`_${old}`)) { photos.delete(k); const nk = `${k.slice(0, 10)}_${target}`; if (!photos.has(nk)) photos.set(nk, d); }
+      for (const m of assignments.values()) { const w = m.get(old); if (w) { m.delete(old); if (!m.has(target)) m.set(target, w); } }
+      state.vehicles = [...state.vehicles.filter((x) => x.plateNorm !== old && x.plateNorm !== target), mergeInto(o, t, istanbulDate(clock()))];
       save();
     },
     async deleteVehicles(plates) {

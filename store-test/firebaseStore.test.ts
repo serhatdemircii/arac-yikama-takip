@@ -94,7 +94,18 @@ describe('Firebase veri katmanı (kartsız)', () => {
     expect(await boss.loadPhoto!(today, '35XYZ101')).toBe(jpg);
     expect(await boss.loadPhoto!(today, '35XYZ100')).toBeNull();
     await expect(boss.renameVehicle!('35XYZ101', { ...yanlis, plateNorm: '35XYZ101' })).rejects.toThrow('zaten kayıtlı');
-    await boss.deleteVehicles(['35XYZ101']);
+    // aynı araç iki plakayla girildi: birleştirilir, eski kaydın yıkaması ve fotoğrafı hedefe geçer
+    await boss.saveVehicle({ ...yanlis, plateNorm: '35XYZ102', plate: '35 XYZ 102', ownerName: '', active: false, deactivatedDate: '2026-01-01' });
+    await expect(ali.mergeVehicles!('35XYZ101', '35XYZ102')).rejects.toThrow();
+    await boss.mergeVehicles!('35XYZ101', '35XYZ102');
+    const merged = await new Promise<{ plateNorm: string; markedBy: string }[]>((r) => { const off = boss.watchVisits(today, (vs) => { if (vs.some((x) => x.plateNorm === '35XYZ102')) { queueMicrotask(() => off()); r(vs); } }); });
+    expect(merged.find((x) => x.plateNorm === '35XYZ102')?.markedBy).toBe(me.uid);
+    expect(merged.some((x) => x.plateNorm === '35XYZ101')).toBe(false);
+    expect(await boss.loadPhoto!(today, '35XYZ102')).toBe(jpg);
+    const vsAfter = await new Promise<Vehicle[]>((r) => { const off = boss.watchVehicles((vs) => { queueMicrotask(() => off()); r(vs); }); });
+    expect(vsAfter.some((x) => x.plateNorm === '35XYZ101')).toBe(false);
+    expect(vsAfter.find((x) => x.plateNorm === '35XYZ102')).toMatchObject({ active: true, ownerName: yanlis.ownerName });
+    await boss.deleteVehicles(['35XYZ102']);
 
     // yıkamacı yanlış plakayı girdi: kendi kaydını (km, fotoğraf) doğru plakaya taşır
     for (const p of ['35XYZ200', '35XYZ201', '35XYZ202']) await boss.saveVehicle({ ...yanlis, plateNorm: p, plate: p });

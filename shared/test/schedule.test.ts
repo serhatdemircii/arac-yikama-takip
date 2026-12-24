@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { istanbulDate, dayKeyOf, weekdayOf, isExpected, expectedVehicles, datesBetween, reactivate, weekStart, isInService, sendToService, returnFromService } from '../src/schedule';
+import { istanbulDate, dayKeyOf, weekdayOf, isExpected, expectedVehicles, datesBetween, reactivate, mergeInto, weekStart, isInService, sendToService, returnFromService } from '../src/schedule';
 import type { Vehicle } from '../src/types';
 
 const v: Vehicle = {
@@ -93,4 +93,12 @@ describe('weekStart: hafta pazartesi başlar', () => {
     expect(weekStart('2026-12-28')).toBe('2026-12-28');
     expect(weekStart('2027-01-01')).toBe('2026-12-28');
   });
+});
+
+it('mergeInto: hedef kalır, boş bilgileri eskiden alır, eski aktifse hedef aktifleşir', () => {
+  const old = { plateNorm: '34ABC123', plate: '34 ABC 123', ownerName: 'Ali', ownerPhone: '0555', washDays: [], note: 'not', active: true, createdDate: '2026-01-01', deactivatedDate: null };
+  const target = { ...old, plateNorm: '34ABC128', plate: '34 ABC 128', ownerName: '', ownerPhone: '0533', note: '', active: false, deactivatedDate: '2026-12-01' };
+  const m = mergeInto(old, target, '2026-12-22');
+  expect(m).toMatchObject({ plateNorm: '34ABC128', ownerName: 'Ali', ownerPhone: '0533', note: 'not', active: true, deactivatedDate: null });
+  expect(mergeInto({ ...old, active: false }, target, '2026-12-22').active).toBe(false);
 });

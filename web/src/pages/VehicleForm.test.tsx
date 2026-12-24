@@ -110,4 +110,21 @@ describe('plaka düzeltme', () => {
     expect(screen.getByText('Geçersiz plaka')).toBeInTheDocument();
     expect(onRename).not.toHaveBeenCalled();
   });
+
+  it('plaka başka araçta kayıtlıysa iki aracı birleştirmeyi önerir', async () => {
+    const other = { ...existing, plateNorm: '34ABC128', plate: '34 ABC 128', active: false };
+    const onRename = vi.fn(async () => {});
+    const onMerge = vi.fn(async () => {});
+    const onClose = vi.fn();
+    render(<VehicleForm vehicle={existing} vehicles={[existing, other]} today="2026-12-19" onSave={vi.fn()} onRename={onRename} onMerge={onMerge} onClose={onClose} />);
+    const user = userEvent.setup();
+    const plate = screen.getByLabelText('Plaka');
+    await user.clear(plate); await user.type(plate, '34 abc 128');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    expect(screen.getByText(/34 ABC 128 plakası başka bir araçta kayıtlı \(pasif\)/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'İki aracı birleştir' }));
+    expect(onMerge).toHaveBeenCalledWith('34ABC123', '34ABC128');
+    expect(onRename).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+  });
 });
